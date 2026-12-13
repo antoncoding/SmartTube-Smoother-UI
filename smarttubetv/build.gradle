@@ -168,8 +168,8 @@ android {
             targetSdkVersion project.properties.compileSdkVersion
         }
         stfdroid {
-            applicationId "app.smarttube.fdroid"
-            minSdkVersion 21
+            applicationId "app.smarttube.zhcaption"
+            minSdkVersion 29
             targetSdkVersion project.properties.compileSdkVersion
 
             // The content of Universal apk

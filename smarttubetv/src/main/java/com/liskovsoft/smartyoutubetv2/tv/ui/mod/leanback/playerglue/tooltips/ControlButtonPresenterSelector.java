@@ -128,7 +128,8 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
 
                 // MOD: enable control tooltips
                 if (tooltipsEnabled) {
-                    TooltipCompatHandler.setTooltipText(vh.mFocusableView, action.getLabel1());
+                    boolean translation = action.getId() == com.liskovsoft.smartyoutubetv2.tv.R.id.action_translate_captions;
+                    TooltipCompatHandler.setTooltipText(vh.mFocusableView, translation ? null : action.getLabel1());
                 }
             }
         }

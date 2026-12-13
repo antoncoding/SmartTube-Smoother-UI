@@ -84,6 +84,10 @@ public class MainApplication extends MultiDexApplication implements Configuratio
             }
         }
 
+        if (getPackageName().equals(android.app.Application.getProcessName())) new Thread(() -> {
+            try { com.liskovsoft.smartyoutubetv2.tv.ui.playback.CaptionKey.prepare(this); }
+            catch (Exception e) { android.util.Log.w("TVSubtitles", "Could not initialize device credential"); }
+        }, "caption-key").start();
         setupGlobalExceptionHandler();
         setupViewManager();
         // A live stream with only a SABR URL is asked its head over it, before the player exists (e.g. a prefetch)

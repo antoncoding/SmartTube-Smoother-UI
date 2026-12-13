@@ -49,6 +49,7 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
     }
 
     public void start(boolean forceCheck) {
+        if ("app.smarttube.zhcaption".equals(getContext().getPackageName())) return;
         mIsForceCheck = forceCheck;
 
         if (forceCheck) {

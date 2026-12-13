@@ -55,8 +55,7 @@ public class PlaybackActivity extends LeanbackActivity {
         }
     }
 
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
+    private boolean dispatchPlaybackKeyEvent(KeyEvent event) {
         if (mPlaybackFragment != null) {
             mPlaybackFragment.onDispatchKeyEvent(event);
         }
@@ -80,6 +79,47 @@ public class PlaybackActivity extends LeanbackActivity {
         }
 
         return super.dispatchGenericMotionEvent(event);
+    }
+
+    private final android.os.Handler captionMenuHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private KeyEvent menuPress;
+    private final Runnable showCaptionModes = () -> {
+        if (menuPress != null && mPlaybackFragment != null) {
+            menuPress = null;
+            mPlaybackFragment.showTranslationModes();
+        }
+    };
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_MENU || mPlaybackFragment == null)
+            return dispatchPlaybackKeyEvent(event);
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() == 0) {
+                captionMenuHandler.removeCallbacks(showCaptionModes);
+                menuPress = new KeyEvent(event);
+                captionMenuHandler.postDelayed(showCaptionModes, android.view.ViewConfiguration.getLongPressTimeout());
+            } else if (event.isLongPress()) {
+                captionMenuHandler.removeCallbacks(showCaptionModes);
+                showCaptionModes.run();
+            }
+            return true;
+        }
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            captionMenuHandler.removeCallbacks(showCaptionModes);
+            KeyEvent down = menuPress;
+            menuPress = null;
+            if (down != null && !event.isCanceled()) {
+                if (event.getEventTime() - down.getDownTime() >= android.view.ViewConfiguration.getLongPressTimeout()) {
+                    mPlaybackFragment.showTranslationModes();
+                } else {
+                    dispatchPlaybackKeyEvent(down);
+                    dispatchPlaybackKeyEvent(event);
+                }
+            }
+            return true;
+        }
+        return dispatchPlaybackKeyEvent(event);
     }
 
     @Override
@@ -201,6 +241,8 @@ public class PlaybackActivity extends LeanbackActivity {
 
     @Override
     protected void onPause() {
+        captionMenuHandler.removeCallbacks(showCaptionModes);
+        menuPress = null;
         boolean hasDialogBug = AppDialogPresenter.instance(this).isDialogShown() && Build.VERSION.SDK_INT <= 23;
         boolean isScreenOff = getPlayerData().getBackgroundMode() != PlayerData.BACKGROUND_MODE_DEFAULT && Utils.isHardScreenOff(this);
 

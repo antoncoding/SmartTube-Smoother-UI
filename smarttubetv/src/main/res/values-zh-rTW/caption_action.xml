@@ -1,0 +1,5 @@
+<resources>
+    <string name="caption_translate_enable">翻譯字幕</string>
+    <string name="caption_translate_disable">關閉字幕翻譯</string>
+    <string name="caption_player_loading">載入中</string>
+</resources>

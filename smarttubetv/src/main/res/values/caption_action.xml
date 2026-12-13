@@ -1,0 +1,6 @@
+<resources>
+    <item name="action_translate_captions" type="id"/>
+    <string name="caption_translate_enable">Translate subtitles</string>
+    <string name="caption_translate_disable">Turn translation off</string>
+    <string name="caption_player_loading">Loading</string>
+</resources>

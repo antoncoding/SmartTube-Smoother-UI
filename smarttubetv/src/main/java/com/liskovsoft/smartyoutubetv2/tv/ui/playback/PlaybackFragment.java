@@ -125,6 +125,47 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     private Boolean mIsControlsShownPreviously;
     private Video mPendingFocus;
     private String mSelectedVideoId;
+    private CaptionSession captionSession;
+    private MediaItemFormatInfo captionInfo;
+
+    @Override
+    public void offerCaptions(MediaItemFormatInfo info) {
+        if (captionSession != null) {
+            captionSession.offer(info);
+        } else if (getVideo() != null && java.util.Objects.equals(getVideo().videoId, info.getVideoId())) {
+            captionInfo = info;
+        }
+    }
+
+    private CaptionSession translationSession() {
+        if (captionSession == null) {
+            View root = getView();
+            Video video = getVideo();
+            if (root == null || video == null) return null;
+            captionSession = new CaptionSession(this, (android.widget.FrameLayout) root, root.findViewById(R.id.leanback_subtitles));
+            captionSession.reset(video.videoId);
+            if (captionInfo != null) captionSession.offer(captionInfo);
+            captionInfo = null;
+        }
+        return captionSession;
+    }
+
+    private void toggleTranslation() {
+        CaptionSession session = translationSession();
+        if (session != null) session.toggle();
+    }
+
+    public void showTranslationModes() {
+        CaptionSession session = translationSession();
+        if (session != null) session.showModeMenu();
+    }
+
+    @Override
+    public void onDestroyView() {
+        captionInfo = null;
+        if (captionSession != null) { captionSession.close(); captionSession = null; }
+        super.onDestroyView();
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -215,6 +256,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
      */
     @Override
     public void onStop() {
+        if (captionSession != null) captionSession.stopWhenHidden();
         super.onStop();
 
         if (Util.SDK_INT > 23) {
@@ -814,11 +856,19 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
         @Override
         public void onAction(int actionId, int actionIndex) {
+            if (actionId == R.id.action_translate_captions) {
+                toggleTranslation();
+                return;
+            }
             mPlaybackPresenter.onButtonClicked(actionId, actionIndex);
         }
 
         @Override
         public void onLongAction(int actionId, int actionIndex) {
+            if (actionId == R.id.action_translate_captions) {
+                showTranslationModes();
+                return;
+            }
             mPlaybackPresenter.onButtonLongClicked(actionId, actionIndex);
         }
 
@@ -837,6 +887,10 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
     @Override
     public void setVideo(Video video) {
+        if (video == null || getVideo() == null || !java.util.Objects.equals(video.videoId, getVideo().videoId)) {
+            captionInfo = null;
+            if (captionSession != null) captionSession.reset(video == null ? null : video.videoId);
+        }
         mExoPlayerController.setVideo(video);
 
         if (mPlayerGlue != null && video != null) {
@@ -994,6 +1048,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     @Override
     public void setPositionMs(long positionMs) {
         mExoPlayerController.setPositionMs(positionMs);
+        if (captionSession != null) captionSession.refreshPosition();
     }
 
     @Override

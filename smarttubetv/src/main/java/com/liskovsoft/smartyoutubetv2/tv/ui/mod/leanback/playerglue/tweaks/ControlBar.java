@@ -140,6 +140,7 @@ class ControlBar extends LinearLayout {
             int marginStart = mChildMarginFromCenter - measuredWidth / 2;
             LayoutParams lp = (LayoutParams) second.getLayoutParams();
             int extraMargin = marginStart - lp.getMarginStart();
+            if (extraMargin == 0) continue;
             lp.setMarginStart(marginStart);
             second.setLayoutParams(lp);
             totalExtraMargin += extraMargin;

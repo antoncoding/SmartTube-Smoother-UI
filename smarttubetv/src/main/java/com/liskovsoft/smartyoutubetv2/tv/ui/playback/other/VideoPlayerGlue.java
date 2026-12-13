@@ -116,6 +116,12 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         putAction(new PlaybackModeAction(context));
         putAction(new ChannelAction(context));
         putAction(new ClosedCaptioningAction(context));
+        PlaybackControlsRow.MultiAction translate = new PlaybackControlsRow.MultiAction(R.id.action_translate_captions) {};
+        Drawable off = ContextCompat.getDrawable(context, R.drawable.translate_captions).mutate();
+        Drawable on = ContextCompat.getDrawable(context, R.drawable.translate_captions_on);
+        translate.setDrawables(new Drawable[] {off, on});
+        translate.setLabels(new String[] {context.getString(R.string.caption_translate_enable), context.getString(R.string.caption_translate_disable)});
+        putAction(translate);
         putAction(new PlaylistAddAction(context));
         putAction(new SubscribeAction(context));
         putAction(new VideoInfoAction(context));
@@ -149,6 +155,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PREVIOUS)) {
             adapter.add(mSkipPreviousAction);
         }
+        adapter.add(mActions.get(R.id.action_translate_captions));
         //adapter.add(mRewindAction);
         //adapter.add(mFastForwardAction);
         if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_NEXT)) {
