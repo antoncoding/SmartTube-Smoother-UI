@@ -169,7 +169,7 @@ android {
         }
         stfdroid {
             applicationId "app.smarttube.zhcaption"
-            minSdkVersion 29
+            minSdkVersion 28
             targetSdkVersion project.properties.compileSdkVersion
 
             // The content of Universal apk
