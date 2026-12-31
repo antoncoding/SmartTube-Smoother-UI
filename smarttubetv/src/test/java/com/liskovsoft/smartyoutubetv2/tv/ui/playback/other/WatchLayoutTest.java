@@ -59,6 +59,22 @@ public class WatchLayoutTest {
         assertFalse(profile.getBackground().getCurrent() instanceof ColorDrawable);
     }
 
+    @Test public void selectingTheRowCannotRevealAnOverlayHiddenByLeanback() {
+        androidx.leanback.widget.RowPresenter presenter =
+                new com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tweaks.PlaybackTransportRowPresenter();
+        Presenter.ViewHolder holder = presenter.onCreateViewHolder(new FrameLayout(context));
+        ViewGroup row = (ViewGroup) presenter.getRowViewHolder(holder).view;
+        row.setAlpha(0f);
+        presenter.setRowViewSelected(holder, true);
+        assertEquals(0f, row.getAlpha(), 0f);
+        row.setAlpha(1f);
+        presenter.setRowViewSelected(holder, false);
+        assertEquals(1f, row.getAlpha(), 0f);
+        assertEquals(0f, row.findViewById(R.id.transport_row).getAlpha(), 0f);
+        presenter.setRowViewSelected(holder, true);
+        assertEquals(1f, row.findViewById(R.id.transport_row).getAlpha(), 0f);
+    }
+
     @Test public void normalPlaybackHasOneRowAndNoTechnicalLabels() {
         VideoPlayerGlue glue = new VideoPlayerGlue(context, new PlayerAdapter() {
             @Override public void play() {}

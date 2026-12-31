@@ -1091,8 +1091,12 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
     @Override
     protected void onRowViewSelected(RowPresenter.ViewHolder vh, boolean selected) {
         super.onRowViewSelected(vh, selected);
-        // Leave the row focusable for Up, without drawing it above the chapter shelf.
-        vh.view.setAlpha(selected ? 1f : 0f);
+        // Leanback fades the row itself. A late selection must not make hidden controls
+        // visible again. Keep the row focusable above the chapter shelf.
+        ViewGroup row = (ViewGroup) vh.view;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            row.getChildAt(i).setAlpha(selected ? 1f : 0f);
+        }
         if (selected) {
             ((ViewHolder) vh).dispatchItemSelection();
         }
