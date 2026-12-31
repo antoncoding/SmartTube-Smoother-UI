@@ -87,6 +87,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         cardView.setBadgeColor(video.hasNewContent || video.isLive || video.isUpcoming ?
                 ContextCompat.getColor(context, R.color.dark_red) : ContextCompat.getColor(context, R.color.tv_canvas));
 
+        cardView.setPreloadVideo(mCardPreviewType == MainUIData.CARD_PREVIEW_DISABLED ? video : null);
         if (mCardPreviewType != MainUIData.CARD_PREVIEW_DISABLED) {
             cardView.setPreview(video);
             cardView.setMute(mCardPreviewType == MainUIData.CARD_PREVIEW_MUTED);
@@ -129,6 +130,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         ComplexImageCardView cardView = (ComplexImageCardView) viewHolder.view;
 
         // Remove references to images so that the garbage collector can free up memory.
+        cardView.setPreloadVideo(null);
         cardView.setBadgeImage(null);
         cardView.setMainImage(null);
 

@@ -17,6 +17,7 @@ import com.google.android.exoplayer2.source.sabr.manifest.SabrManifest;
 import com.google.android.exoplayer2.trackselection.DefaultTrackSelector;
 import com.google.android.exoplayer2.trackselection.TrackSelection;
 import com.google.android.exoplayer2.trackselection.TrackSelectionArray;
+import com.google.android.exoplayer2.video.VideoListener;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.BuildConfig;
@@ -48,6 +49,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     private final TrackSelectorManager mTrackSelectorManager;
     private final TrackInfoFormatter2 mTrackFormatter;
     private boolean mOnSourceChanged;
+    private boolean mInitialSeek;
     private WeakReference<Video> mVideo;
     private final PlayerEventListener mEventListener;
     private SimpleExoPlayer mPlayer;
@@ -150,8 +152,11 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
         mTrackSelectorManager.setMergedSource(mediaSource instanceof MergingMediaSource);
         mTrackSelectorManager.invalidate();
         mOnSourceChanged = true;
+        mInitialSeek = false;
         mEventListener.onSourceChanged(getVideo());
-        mPlayer.prepare(mediaSource);
+        Log.d("TubeStart", "prepare " + mediaSource.getClass().getSimpleName());
+        // onSourceChanged can supply the initial VOD seek while the player is idle.
+        mPlayer.prepare(mediaSource, !mInitialSeek, true);
     }
 
     public long getPositionMs() {
@@ -170,6 +175,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
         // NOTE: Url list videos at load stage has undefined (-1) duration
         // NOTE: Avoid to check live streams duration here as ones may have undefined (-1) duration on loading stage.
         if (mPlayer != null && positionMs >= 0) {
+            if (mOnSourceChanged) mInitialSeek = true;
             mPlayer.seekTo(positionMs);
         }
     }
@@ -240,6 +246,11 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     public void setPlayer(SimpleExoPlayer player) {
         mPlayer = player;
         player.addListener(this);
+        player.addVideoListener(new VideoListener() {
+            @Override public void onRenderedFirstFrame() {
+                Log.d("TubeStart", "frame");
+            }
+        });
     }
 
     //@Override
@@ -384,6 +395,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
         }
 
         if (isPlayPressed) {
+            Log.d("TubeStart", "ready");
             mEventListener.onPlay();
         } else if (isPausePressed) {
             mEventListener.onPause();

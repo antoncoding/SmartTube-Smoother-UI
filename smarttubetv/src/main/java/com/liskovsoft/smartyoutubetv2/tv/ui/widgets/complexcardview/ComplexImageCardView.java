@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.complexcardview;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
@@ -9,11 +10,20 @@ import android.widget.TextView;
 import androidx.leanback.widget.ImageCardView;
 
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+import com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers.VideoLoaderController;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class ComplexImageCardView extends ImageCardView {
+    private static final int PRELOAD_DELAY_MS = 450;
     private ComplexImageView mComplexImageView;
+    private Video mPreloadVideo;
+    private final Runnable mPreload = () -> {
+        if (mPreloadVideo != null && isFocused() && hasWindowFocus() && isShown()) {
+            PlaybackPresenter.instance(getContext()).getController(VideoLoaderController.class).preload(mPreloadVideo);
+        }
+    };
     private Handler mHandler;
     private boolean mIsCardTextAutoScrollEnabled;
     private boolean mIsBadgeEnabled;
@@ -106,6 +116,7 @@ public class ComplexImageCardView extends ImageCardView {
 
     @Override
     public boolean performClick() {
+        removeCallbacks(mPreload);
         mComplexImageView.stopPlayback(true);
 
         return super.performClick();
@@ -113,6 +124,7 @@ public class ComplexImageCardView extends ImageCardView {
 
     @Override
     public boolean performLongClick() {
+        removeCallbacks(mPreload);
         mComplexImageView.stopPlayback(true);
 
         return super.performLongClick();
@@ -124,6 +136,25 @@ public class ComplexImageCardView extends ImageCardView {
         } else {
             mComplexImageView.stopPlayback();
         }
+    }
+
+    public void setPreloadVideo(Video video) {
+        removeCallbacks(mPreload);
+        mPreloadVideo = video;
+        if (video != null && isFocused()) postDelayed(mPreload, PRELOAD_DELAY_MS);
+    }
+
+    @Override
+    protected void onFocusChanged(boolean focused, int direction, Rect previous) {
+        super.onFocusChanged(focused, direction, previous);
+        removeCallbacks(mPreload);
+        if (focused && mPreloadVideo != null) postDelayed(mPreload, PRELOAD_DELAY_MS);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        removeCallbacks(mPreload);
+        super.onDetachedFromWindow();
     }
 
     public void setPreview(Video video) {

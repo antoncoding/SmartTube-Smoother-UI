@@ -150,7 +150,7 @@ public class DefaultSabrChunkSource implements SabrChunkSource {
     @Nullable private final SabrStream sabrStream;
     @Nullable private final SabrSampleDeduplicator sampleDeduplicator;
     private final Map<String, String> sabrHeaders;
-    private int nexChunkIdx = -1;
+    @Nullable private Chunk initialMediaChunk;
     private long pendingSeekTimeUs = C.TIME_UNSET;
     /**
      * Of a live stream: the next media chunk's request isn't sent before (elapsed realtime), see maybeWaitForLiveSegment
@@ -414,25 +414,18 @@ public class DefaultSabrChunkSource implements SabrChunkSource {
             return;
         }
 
-        if (representationHolder.extractorWrapper != null) {
-            Representation selectedRepresentation = representationHolder.representation;
-            RangedUri pendingInitializationUri = null;
-            RangedUri pendingIndexUri = null;
-            if (representationHolder.extractorWrapper.getSampleFormats() == null) {
-                pendingInitializationUri = selectedRepresentation.getInitializationUri();
-            }
-            // No segment index in SABR
-            //if (representationHolder.segmentIndex == null) {
-            //    pendingIndexUri = selectedRepresentation.getIndexUri();
-            //}
-            //if (pendingInitializationUri != null || pendingIndexUri != null) {
-            if (pendingInitializationUri != null) {
-                // We have initialization and/or index requests to make.
-                out.chunk = newInitializationChunk(representationHolder, dataSource,
-                        trackSelection.getSelectedFormat(), trackSelection.getSelectionReason(),
-                        trackSelection.getSelectionData(), pendingInitializationUri, pendingIndexUri);
-                return;
-            }
+        // A VOD init response can already carry the first media segment. Bind the sample queues
+        // before reading it, so the extractor can feed them without another round trip.
+        // Live streams, queued track switches and retries still use a separate init chunk.
+        boolean includeInit = representationHolder.extractorWrapper != null
+                && representationHolder.extractorWrapper.getSampleFormats() == null
+                && representationHolder.representation.getInitializationUri() != null;
+        if (includeInit && (manifest.isLive() || loadPositionUs < 0 || !queue.isEmpty()
+                || nextInitLoadTimeMs != C.TIME_UNSET || initialMediaChunk != null)) {
+            out.chunk = newInitializationChunk(representationHolder, dataSource,
+                    trackSelection.getSelectedFormat(), trackSelection.getSelectionReason(),
+                    trackSelection.getSelectionData(), representationHolder.representation.getInitializationUri(), null);
+            return;
         }
 
         long periodDurationUs = representationHolder.periodDurationUs;
@@ -535,7 +528,8 @@ public class DefaultSabrChunkSource implements SabrChunkSource {
                         C.INDEX_UNSET, // TODO: does sabr has segment num?
                         //segmentNum,
                         //maxSegmentCount,
-                        seekTimeUs);
+                        seekTimeUs, includeInit);
+        if (includeInit) initialMediaChunk = out.chunk;
     }
 
     @Override
@@ -544,24 +538,10 @@ public class DefaultSabrChunkSource implements SabrChunkSource {
             return; // it made no request
         }
 
-        if (chunk instanceof InitializationChunk) {
-            InitializationChunk initializationChunk = (InitializationChunk) chunk;
-            int trackIndex = trackSelection.indexOf(initializationChunk.trackFormat);
-            RepresentationHolder representationHolder = representationHolders[trackIndex];
-            // The null check avoids overwriting an index obtained from the manifest with one obtained
-            // from the stream. If the manifest defines an index then the stream shouldn't, but in cases
-            // where it does we should ignore it.
-            //if (representationHolder.segmentIndex == null) {
-            //    SeekMap seekMap = representationHolder.extractorWrapper.getSeekMap();
-            //    if (seekMap != null) {
-            //        representationHolders[trackIndex] =
-            //                representationHolder.copyWithNewSegmentIndex(
-            //                        new SabrWrappingSegmentIndex(
-            //                                (ChunkIndex) seekMap,
-            //                                representationHolder.representation.presentationTimeOffsetUs));
-            //    }
-            //}
-            maybeWaitForInit(representationHolder);
+        if (chunk instanceof InitializationChunk || chunk == initialMediaChunk) {
+            initialMediaChunk = null;
+            int trackIndex = trackSelection.indexOf(chunk.trackFormat);
+            if (trackIndex >= 0) maybeWaitForInit(representationHolders[trackIndex]);
         }
         if (playerTrackEmsgHandler != null) {
             playerTrackEmsgHandler.onChunkLoadCompleted(chunk);
@@ -1041,7 +1021,7 @@ public class DefaultSabrChunkSource implements SabrChunkSource {
             Object trackSelectionData,
             long firstSegmentNum,
             //int maxSegmentCount,
-            long seekTimeUs) {
+            long seekTimeUs, boolean includeInit) {
         Representation representation = representationHolder.representation;
         if (representationHolder.extractorWrapper == null) {
             DataSpec dataSpec = new DataSpec(
@@ -1060,7 +1040,7 @@ public class DefaultSabrChunkSource implements SabrChunkSource {
         // A canceled load's (its call aborted by the seek, "Socket closed", see CancelableCalls in the app): not the new chunk's, whose
         // completion would take it as its own, and leave the media network for a chunk that came empty
         sabrStream.pollResponseError();
-        boolean isInit = nexChunkIdx == -1;
+        if (includeInit) initRequestPolicyCount = sabrStream.getNextRequestPolicyCount();
         FormatId formatId = formatSelector.getSelectedFormatId();
         int iTag = formatId != null ? formatId.getItag() : -1;
 
@@ -1068,24 +1048,13 @@ public class DefaultSabrChunkSource implements SabrChunkSource {
         boolean isSeek = seekTimeUs != C.TIME_UNSET; // same condition used for seekTimeUs
         if (isSeek) {
             sabrStream.reset(iTag);
-            nexChunkIdx = -1; // or whatever "post-init" value newMediaChunk expects
         }
 
-        // Old code
-        //if (nexChunkIdx == -1) {
-        //    sabrStream.reset(iTag);
-        //}
-
-        nexChunkIdx++;
-
-        //long startTimeMs = sabrStream.getSegmentStartTimeMs(trackType);
-        //long durationMs = sabrStream.getSegmentDurationMs(trackType);
         long startTimeMs = sabrStream.getSegmentStartTimeMs(iTag);
         long durationMs = sabrStream.getSegmentDurationMs(iTag);
 
-        // FIX: no media segment of the format received yet (the init chunk stops at its init segment, see SabrExtractorInput):
-        // the first media chunk is given a segment's length. Unset times overflow the buffered duration the player computes from
-        // them, and it never loads the video again.
+        // Until a media header supplies a duration, keep the timestamps finite. Unset times
+        // overflow the buffered duration and can prevent the next load.
         if (durationMs <= 0) {
             durationMs = DEFAULT_SEGMENT_DURATION_MS;
         }
@@ -1105,6 +1074,9 @@ public class DefaultSabrChunkSource implements SabrChunkSource {
         }
 
         long endTimeUs = isSabrTimeSet ? startTimeUs + (durationMs * 1_000L) : C.TIME_UNSET;
+        // An init-only response must not advertise a phantom segment. ExoPlayer also
+        // measures buffered time directly from the queued audio/video sample timestamps.
+        if (includeInit) endTimeUs = seekTimeUs;
         long clippedEndTimeUs = C.TIME_UNSET;
         int segmentCount = C.INDEX_UNSET; // TODO: replace with SABR value?
         //long startTimeUs = representationHolder.getSegmentStartTimeUs(firstSegmentNum);
@@ -1135,7 +1107,7 @@ public class DefaultSabrChunkSource implements SabrChunkSource {
                 //segmentUri.resolveUri(baseUrl),
                 DataSpec.HTTP_METHOD_POST,
                 //sabrStream.createVideoPlaybackAbrRequest(trackType, false).toByteArray(),
-                manifest.createVideoPlaybackAbrRequest(trackType, false,
+                manifest.createVideoPlaybackAbrRequest(trackType, includeInit,
                         seekTimeUs != C.TIME_UNSET ? seekTimeUs + presentationTimeOffsetUs : C.TIME_UNSET).toByteArray(),
                 0, 0, C.LENGTH_UNSET,
                 //segmentUri.start,

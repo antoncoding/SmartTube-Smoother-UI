@@ -7,7 +7,6 @@ import com.liskovsoft.mediaserviceinterfaces.ServiceManager;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata;
-import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
@@ -22,9 +21,11 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.VideoActionPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
+import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
+import com.liskovsoft.youtubeapi.service.internal.FormatInfoWrapper;
 
 import io.reactivex.disposables.Disposable;
 
@@ -33,9 +34,12 @@ public class VideoLoaderController extends BasePlayerController {
     private static final int MIN_SHUFFLE_SIZE = 30;
     private final Playlist mPlaylist;
     private Video mPendingVideo;
+    private Runnable mPendingResult;
     private SuggestionsController mSuggestionsController;
     private ErrorFixerController mErrorFixerController;
     private Disposable mFormatInfoAction;
+    private Disposable mPreloadAction;
+    private String mPreloadId;
     private final Runnable mReloadVideo = () -> {
         getMainController().onNewVideo(getVideo());
     };
@@ -55,11 +59,6 @@ public class VideoLoaderController extends BasePlayerController {
             applyPlaybackMode(getPlaybackMode());
         }
     };
-    private final Runnable mShowProgressBar = () -> {
-        if (getPlayer() != null) {
-            getPlayer().showProgressBar(true);
-        }
-    };
 
     public VideoLoaderController() {
         mPlaylist = Playlist.instance();
@@ -77,6 +76,7 @@ public class VideoLoaderController extends BasePlayerController {
             return;
         }
 
+        Log.d("TubeStart", "open");
         item.isShuffled = false;
 
         if (!item.fromQueue && !item.belongsToPlaybackQueue()) {
@@ -85,23 +85,23 @@ public class VideoLoaderController extends BasePlayerController {
             item.fromQueue = false;
         }
 
-        if (getPlayer() != null && getPlayer().isEngineInitialized()) { // player is initialized
-            // Fix improperly resized video after exit from PIP (Device Formuler Z8 Pro)
-            loadVideo(item); // force play immediately even the same video
-        } else {
-            mPendingVideo = item;
-        }
+        loadVideo(item);
     }
 
     @Override
     public void onEngineInitialized() {
-        if (getPlayer() == null) {
-            return;
-        }
-        
-        loadVideo(Helpers.firstNonNull(mPendingVideo, getVideo()));
+        if (getPlayer() == null) return;
         getPlayer().setButtonState(R.id.action_repeat, getPlayerData().getPlaybackMode());
-        mPendingVideo = null;
+
+        if (mPendingVideo != null) {
+            attachVideo(mPendingVideo);
+            mPendingVideo = null;
+            Runnable result = mPendingResult;
+            mPendingResult = null;
+            if (result != null) result.run();
+        } else {
+            loadVideo(getVideo()); // engine restart or resume
+        }
     }
 
     @Override
@@ -198,16 +198,29 @@ public class VideoLoaderController extends BasePlayerController {
         return false;
     }
 
-    /**
-     * Force load and play!
-     */
+    // Start the network request on selection, in parallel with activity and engine creation.
     private void loadVideo(Video item) {
-        if (getPlayer() != null && item != null) {
-            mPlaylist.setCurrent(item);
-            getPlayer().setVideo(item);
-            getPlayer().resetPlayerState();
-            loadFormatInfo(item);
+        if (item == null) return;
+        disposeActions();
+        if (getPlayer() != null && getPlayer().isEngineInitialized()) {
+            attachVideo(item);
+        } else {
+            mPendingVideo = item;
         }
+        loadFormatInfo(item);
+    }
+
+    private void attachVideo(Video item) {
+        mPlaylist.setCurrent(item);
+        getPlayer().setVideo(item);
+        getPlayer().resetPlayerState();
+        getPlayer().showProgressBar(true);
+    }
+
+    // Both the engine callbacks and format results arrive on the main thread.
+    private void whenReady(Runnable result) {
+        if (mPendingVideo != null) mPendingResult = result;
+        else if (getPlayer() != null) result.run();
     }
 
     /**
@@ -246,24 +259,20 @@ public class VideoLoaderController extends BasePlayerController {
     }
 
     private void loadFormatInfo(Video video) {
-        if (getPlayer() == null) {
-            return;
+        boolean childMode = getGeneralData().isChildModeEnabled();
+        if (childMode || mPreloadId == null || !mPreloadId.equals(video.videoId)) {
+            RxHelper.disposeActions(mPreloadAction);
         }
-
-        // Fix no progress on next video (the engine may still buffering a bit)
-        //getPlayer().showProgressBar(true);
-        Utils.post(mShowProgressBar);
-        disposeActions();
-
         ServiceManager service = YouTubeServiceManager.instance();
-        service.allowRestrictedVideos(!getGeneralData().isChildModeEnabled());
+        service.allowRestrictedVideos(!childMode);
         MediaItemService mediaItemManager = service.getMediaItemService();
+        Log.d("TubeStart", "request");
         mFormatInfoAction = mediaItemManager.getFormatInfoObserve(video.videoId)
-                .subscribe(this::processFormatInfo,
-                           error -> {
+                .subscribe(info -> whenReady(() -> processFormatInfo(info)),
+                           error -> whenReady(() -> {
                                getPlayer().showProgressBar(false);
                                mErrorFixerController.runFormatErrorAction(error);
-                           });
+                           }));
     }
 
     private void processFormatInfo(MediaItemFormatInfo formatInfo) {
@@ -275,6 +284,7 @@ public class VideoLoaderController extends BasePlayerController {
 
         String bgImageUrl = null;
 
+        Log.d("TubeStart", "formats");
         getVideo().sync(formatInfo);
         if (!formatInfo.isUnplayable()) player.offerCaptions(formatInfo);
 
@@ -385,6 +395,8 @@ public class VideoLoaderController extends BasePlayerController {
     private void disposeActions() {
         MediaServiceManager.instance().disposeActions();
         RxHelper.disposeActions(mFormatInfoAction);
+        mPendingVideo = null;
+        mPendingResult = null;
         Utils.removeCallbacks(mReloadVideo, mLoadNext, mRestartEngine, mMetadataSync);
     }
 
@@ -613,13 +625,18 @@ public class VideoLoaderController extends BasePlayerController {
         }
     }
 
-    private void preloadNextVideoIfNeeded() {
-        if (isEmbedPlayer() || getPlayer() == null || getVideo() == null || getVideo().isLive) {
-            return;
-        }
+    // Only warm the existing one-video format cache. Never open a player or update history.
+    public void preload(Video video) {
+        if (video == null || !video.hasVideo() || video.isLive || video.isUpcoming || video.isChapter ||
+                video.incognito || video.isBadgePlaylistInChannel() || mPendingVideo != null ||
+                (getPlayer() != null && getPlayer().isEngineInitialized()) ||
+                getGeneralData().isChildModeEnabled() || getGeneralData().getHistoryState() == GeneralData.HISTORY_DISABLED ||
+                RxHelper.isAnyActionRunning(mPreloadAction)) return;
 
-        if (getPlayer().getDurationMs() - getPlayer().getPositionMs() < 50_000) {
-            MediaServiceManager.instance().loadFormatInfo(mSuggestionsController.getNext(), formatInfo -> {});
-        }
+        String id = video.videoId;
+        mPreloadId = id;
+        Log.d("TubeStart", "preload");
+        mPreloadAction = RxHelper.fromRunnable(() -> FormatInfoWrapper.preload(id))
+                .subscribe(ignored -> {}, error -> Log.d(TAG, "Format preload skipped"));
     }
 }

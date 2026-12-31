@@ -1,0 +1,377 @@
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/data/YouTubeMediaItemFormatInfo.java b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/data/YouTubeMediaItemFormatInfo.java
+index d76a5c6f..d8c28267 100644
+--- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/data/YouTubeMediaItemFormatInfo.java
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/data/YouTubeMediaItemFormatInfo.java
+@@ -16,6 +16,7 @@ import com.liskovsoft.youtubeapi.formatbuilders.mpdbuilder.YouTubeMPDBuilder;
+ import com.liskovsoft.youtubeapi.formatbuilders.storyboard.YouTubeStoryParser;
+ import com.liskovsoft.youtubeapi.formatbuilders.storyboard.YouTubeStoryParser.Storyboard;
+ import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
++import com.liskovsoft.youtubeapi.videoinfo.V2.VideoInfoService;
+ import com.liskovsoft.youtubeapi.videoinfo.models.CaptionTrack;
+ import com.liskovsoft.youtubeapi.videoinfo.models.EndScreenElement;
+ import com.liskovsoft.youtubeapi.videoinfo.models.VideoDetails;
+@@ -54,6 +55,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
+     private String mVisitorMonitoringData; // used in tracking
+     private String mOfParam; // used in tracking
+     private String mStoryboardSpec;
++    private boolean mNeedsStoryboard;
+     private boolean mIsUnplayable;
+     private String mPlayabilityReason;
+     private String mPlayabilityStatus;
+@@ -142,6 +144,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
+         formatInfo.mOfParam = videoInfo.getOfParam();
+         // END Tracking params
+         formatInfo.mStoryboardSpec = videoInfo.getStoryboardSpec();
++        formatInfo.mNeedsStoryboard = !videoInfo.isUnplayable() && videoInfo.isStoryboardBroken();
+         formatInfo.mIsUnplayable = videoInfo.isUnplayable() && !formatInfo.containsUrlFormats();
+         formatInfo.mIsAuth = videoInfo.isAuth();
+         formatInfo.mIsUnknownError = videoInfo.isUnknownRestricted();
+@@ -363,7 +366,12 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
+     }
+ 
+     @Override
+-    public MediaItemStoryboard createStoryboard() {
++    public synchronized MediaItemStoryboard createStoryboard() {
++        // Seek thumbnails are requested on their own worker, after playback preparation.
++        if (mNeedsStoryboard) {
++            mNeedsStoryboard = false;
++            mStoryboardSpec = VideoInfoService.instance().getStoryboardSpec(mVideoId, getClickTrackingParams());
++        }
+         if (mStoryboardSpec == null) {
+             return null;
+         }
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt
+index 19599106..01e62015 100644
+--- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt
+@@ -14,7 +14,14 @@ import com.liskovsoft.youtubeapi.videoinfo.V2.VideoInfoService
+ 
+ internal object FormatInfoWrapper {
+     private enum class ProviderType { INNERTUBE, LEGACY }
+-    private var mCachedFormatInfo: MediaItemFormatInfo? = null
++    // Invalidation can happen on the UI thread during a blocking request. A late
++    // result may only populate the slot it started with, never the next profile's.
++    private class FormatCache {
++        var info: MediaItemFormatInfo? = null
++        var preloadedBy: Pair<AppClient, ProviderType>? = null
++        fun get(videoId: String) = info?.takeIf { it.videoId == videoId && it.isCacheActual }
++    }
++    @Volatile private var cache = FormatCache()
+     private val mInnertubeProvider: (AppClient, String, String?) -> MediaItemFormatInfo? =
+         { client, videoId, clickTrackingParams -> getFormatInfoInnertube(client, videoId, clickTrackingParams) }
+     private val mLegacyProvider: (AppClient, String, String?) -> MediaItemFormatInfo? =
+@@ -49,12 +56,13 @@ internal object FormatInfoWrapper {
+ 
+         try {
+             synchronized(lock) {
+-                //videoId = "K04WmBtVsOs"; // the testing video: Memories of Memories
+-
+-                val cachedFormatInfo = getCachedFormatInfo(videoId)
+-
+-                if (cachedFormatInfo != null) {
+-                    return cachedFormatInfo
++                val slot = cache
++                slot.get(videoId)?.let { info ->
++                    // Commit client selection only after the focused card is actually opened.
++                    slot.preloadedBy?.let { persistRecentTypeIfNeeded(it, info) }
++                    slot.preloadedBy = null
++                    mIsUnplayable = false
++                    return info
+                 }
+ 
+                 checkSigned()
+@@ -63,7 +71,9 @@ internal object FormatInfoWrapper {
+ 
+                 mIsUnplayable = formatInfo?.isUnplayable ?: true
+ 
+-                setCachedFormatInfo(formatInfo, clickTrackingParams)
++                slot.preloadedBy = null
++                slot.info = formatInfo?.takeUnless { it.isUnplayable }
++                slot.info?.setClickTrackingParams(clickTrackingParams)
+ 
+                 return formatInfo
+             }
+@@ -72,6 +82,25 @@ internal object FormatInfoWrapper {
+         }
+     }
+ 
++    // A focused card gets one attempt. Don't let a speculative miss run through the
++    // fallback clients, consume a reload request or change playback error handling.
++    @JvmStatic
++    fun preload(videoId: String) {
++        val slot = cache
++        synchronized(lock) {
++            if (slot !== cache || Thread.currentThread().isInterrupted ||
++                ReloadPlaybackGate.getToken(videoId) != null || slot.get(videoId) != null) return
++            checkSigned()
++            val client = getClient()
++            AppService.instance().resetClientPlaybackNonce()
++            val info = getProvider(client)(client.first, videoId, null) ?: return
++            if (!info.isUnplayable && !info.isLive && slot === cache && !Thread.currentThread().isInterrupted) {
++                slot.preloadedBy = client
++                slot.info = info
++            }
++        }
++    }
++
+     @JvmStatic
+     fun switchNextClient(force: Boolean) {
+         // Try to reset pot cache for the last video
+@@ -85,13 +114,14 @@ internal object FormatInfoWrapper {
+ 
+     @JvmStatic
+     fun resetClient() {
++        invalidateCache()
+         resetClientInt()
+         PoTokenGate.resetCache()
+     }
+ 
+     @JvmStatic
+     fun invalidateCache() {
+-        mCachedFormatInfo = null
++        cache = FormatCache()
+     }
+ 
+     @JvmStatic
+@@ -101,7 +131,7 @@ internal object FormatInfoWrapper {
+ 
+     @JvmStatic
+     fun allowRestrictedVideos(allow: Boolean) {
+-        getVideoInfoService().allowRestrictedVideos(allow)
++        if (getVideoInfoService().allowRestrictedVideos(allow)) invalidateCache()
+     }
+ 
+     @JvmStatic
+@@ -168,20 +198,6 @@ internal object FormatInfoWrapper {
+         return YouTubeMediaItemFormatInfo.from(videoInfo)
+     }
+ 
+-    private fun getCachedFormatInfo(videoId: String?): MediaItemFormatInfo? {
+-        return mCachedFormatInfo?.takeIf { videoId != null && it.getVideoId() == videoId && it.isCacheActual() }
+-    }
+-
+-    private fun setCachedFormatInfo(formatInfo: MediaItemFormatInfo?, clickTrackingParams: String?) {
+-        if (formatInfo == null || formatInfo.isUnplayable()) {
+-            mCachedFormatInfo = null
+-            return
+-        }
+-
+-        mCachedFormatInfo = formatInfo
+-        formatInfo.setClickTrackingParams(clickTrackingParams)
+-    }
+-
+     private fun checkSigned() {
+         getSignInService().checkAuth()
+     }
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/videoinfo/V2/VideoInfoService.java b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/videoinfo/V2/VideoInfoService.java
+index 610fbcd1..b51a7ef4 100644
+--- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/videoinfo/V2/VideoInfoService.java
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/videoinfo/V2/VideoInfoService.java
+@@ -1,7 +1,13 @@
+ package com.liskovsoft.youtubeapi.videoinfo.V2;
+ 
++import android.content.Context;
++import android.content.SharedPreferences;
+ import androidx.annotation.Nullable;
+ 
++import com.google.gson.Gson;
++import com.liskovsoft.googlecommon.common.locale.LocaleManager;
++import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
++
+ import com.liskovsoft.sharedutils.helpers.Helpers;
+ import com.liskovsoft.sharedutils.mylogger.Log;
+ import com.liskovsoft.youtubeapi.common.helpers.AppClient;
+@@ -16,6 +22,7 @@ import com.liskovsoft.youtubeapi.videoinfo.models.VideoInfo;
+ import com.liskovsoft.youtubeapi.videoinfo.models.VideoInfoHls;
+ import com.liskovsoft.youtubeapi.videoinfo.models.VideoInfoReel;
+ 
++import java.util.Arrays;
+ import java.util.List;
+ 
+ import retrofit2.Call;
+@@ -27,10 +34,10 @@ public class VideoInfoService extends VideoInfoServiceBase {
+     private static final AppClient WEB_CLIENT = AppClient.WEB_EMBED;
+     private static VideoInfoService sInstance;
+     private final VideoInfoApi mVideoInfoApi;
+-    private boolean mUseAuth;
+     private List<TranslationLanguage> mCachedTranslationLanguages;
+     private int mTranslationLanguagesAttempts;
+-    private boolean mIsRestrictedVideosAllowed = true;
++    private String mTranslationLocale;
++    private volatile boolean mIsRestrictedVideosAllowed = true;
+ 
+     private VideoInfoService() {
+         mVideoInfoApi = RetrofitHelper.create(VideoInfoApi.class);
+@@ -50,8 +57,6 @@ public class VideoInfoService extends VideoInfoServiceBase {
+             return null;
+         }
+ 
+-        mUseAuth = mIsRestrictedVideosAllowed;
+-
+         VideoInfo result = getVideoInfoWithRentFix(client, videoId, clickTrackingParams);
+ 
+         if (result == null) {
+@@ -71,39 +76,39 @@ public class VideoInfoService extends VideoInfoServiceBase {
+             return null;
+         }
+ 
+-        mUseAuth = true;
+-
+         // Only the TV client supports auth features
+-        return getVideoInfoReal(TV_CLIENT, videoId, clickTrackingParams);
++        return getVideoInfoReal(TV_CLIENT, videoId, clickTrackingParams, true);
+     }
+ 
+     public void switchNextSubtitle() {
+         CaptionTrack.sFormat = Helpers.getNextValue(CaptionTrack.CaptionFormat.values(), CaptionTrack.sFormat);
+     }
+ 
+-    public void allowRestrictedVideos(boolean allow) {
++    public boolean allowRestrictedVideos(boolean allow) {
++        if (mIsRestrictedVideosAllowed == allow) return false;
+         mIsRestrictedVideosAllowed = allow;
++        return true;
+     }
+ 
+     private VideoInfo getVideoInfoWithRentFix(AppClient client, String videoId, String clickTrackingParams) {
+-        VideoInfo result = getVideoInfoReal(client, videoId, clickTrackingParams);
++        VideoInfo result = getVideoInfoReal(client, videoId, clickTrackingParams, mIsRestrictedVideosAllowed);
+ 
+         if (result != null && result.isRent()) {
+             Log.e(TAG, "Found rent content. Show trailer instead...");
+-            result = getVideoInfoReal(client, result.getTrailerVideoId(), clickTrackingParams);
++            result = getVideoInfoReal(client, result.getTrailerVideoId(), clickTrackingParams, mIsRestrictedVideosAllowed);
+         }
+ 
+         return result;
+     }
+ 
+-    private VideoInfo getVideoInfoReal(AppClient client, String videoId, String clickTrackingParams) {
++    private VideoInfo getVideoInfoReal(AppClient client, String videoId, String clickTrackingParams, boolean useAuth) {
+         VideoInfo result;
+ 
+         if (client == AppClient.INITIAL) {
+-            result = InitialResponseService.getVideoInfo(videoId, client.isAuthSupported() && mUseAuth);
++            result = InitialResponseService.getVideoInfo(videoId, client.isAuthSupported() && useAuth);
+         } else {
+             String videoInfoQuery = VideoInfoApiHelper.getVideoInfoQuery(client, videoId, clickTrackingParams);
+-            result = getVideoInfo(client, videoInfoQuery);
++            result = getVideoInfo(client, videoInfoQuery, useAuth);
+         }
+ 
+         if (result != null) {
+@@ -113,8 +118,8 @@ public class VideoInfoService extends VideoInfoServiceBase {
+         return result;
+     }
+ 
+-    private VideoInfo getVideoInfo(AppClient client, String videoInfoQuery) {
+-        boolean auth = client.isAuthSupported() && mUseAuth;
++    private VideoInfo getVideoInfo(AppClient client, String videoInfoQuery, boolean useAuth) {
++        boolean auth = client.isAuthSupported() && useAuth;
+ 
+         if (client.isReelClient()) {
+             Call<VideoInfoReel> wrapper = mVideoInfoApi.getVideoInfoReel(videoInfoQuery, mAppService.getVisitorData(),
+@@ -164,7 +169,15 @@ public class VideoInfoService extends VideoInfoServiceBase {
+         Call<VideoInfoHls> wrapper = mVideoInfoApi.getVideoInfoHls(videoInfoQuery, mAppService.getVisitorData(),
+                 client.getUserAgent(), client.getInnerTubeName(), client.getClientVersion());
+ 
+-        return RetrofitHelper.get(wrapper, client.isAuthSupported() && mUseAuth);
++        // Supplementary HLS/storyboard requests are always anonymous. The seek preview
++        // may run concurrently with the next video, so never toggle shared auth here.
++        return RetrofitHelper.get(wrapper, false);
++    }
++
++    @Nullable
++    public String getStoryboardSpec(String videoId, String clickTrackingParams) {
++        VideoInfoHls info = getVideoInfoIOSHls(videoId, clickTrackingParams);
++        return info != null ? info.getStoryboardSpec() : null;
+     }
+ 
+     private void applyFixesIfNeeded(VideoInfo result, String videoId, String clickTrackingParams) {
+@@ -172,13 +185,10 @@ public class VideoInfoService extends VideoInfoServiceBase {
+             return;
+         }
+ 
+-        boolean oldUseAuth = mUseAuth;
+-
+-        if (shouldObtainExtendedFormats(result) || result.isStoryboardBroken()) {
++        if (shouldObtainExtendedFormats(result)) {
+             Log.d(TAG, "Enable high bitrate formats...");
+-            mUseAuth = false;
+             VideoInfoHls videoInfoHls = getVideoInfoIOSHls(videoId, clickTrackingParams);
+-            if (videoInfoHls != null && shouldObtainExtendedFormats(result)) {
++            if (videoInfoHls != null) {
+                 result.setHlsManifestUrl(videoInfoHls.getHlsManifestUrl());
+             }
+             if (videoInfoHls != null && result.isStoryboardBroken()) {
+@@ -186,33 +196,54 @@ public class VideoInfoService extends VideoInfoServiceBase {
+             }
+         }
+ 
+-        // TV and others has a limited number of auto generated subtitles
+         if (needMoreSubtitles(result)) {
+-            Log.d(TAG, "Enable full list of auto generated subtitles...");
+-
+-            // The translation languages list is global (same for every video), so fetch it once per session.
+-            // Previously a full extra WEB video info request ran before EVERY video whenever the list had < 100
+-            // entries, adding seconds to playback start on low-end devices.
++            String locale = LocaleManager.instance().getLanguage() + "-" + LocaleManager.instance().getCountry();
++            if (!locale.equals(mTranslationLocale)) {
++                mTranslationLocale = locale;
++                mTranslationLanguagesAttempts = 0;
++                mCachedTranslationLanguages = null;
++            }
+             if (mCachedTranslationLanguages == null && mTranslationLanguagesAttempts < 2) {
+                 mTranslationLanguagesAttempts++;
+-                mUseAuth = false;
+-                VideoInfo webInfo = null;
+                 try {
+-                    webInfo = getVideoInfoReal(AppClient.WEB_DUMMY, videoId, clickTrackingParams);
+-                } catch (Exception e) {
+-                    e.printStackTrace();
+-                }
+-                if (webInfo != null && webInfo.getTranslationLanguages() != null && !webInfo.getTranslationLanguages().isEmpty()) {
+-                    mCachedTranslationLanguages = webInfo.getTranslationLanguages();
++                    mCachedTranslationLanguages = translationLanguages(videoId, clickTrackingParams, locale);
++                } catch (RuntimeException e) {
++                    Log.d(TAG, "Optional subtitle languages unavailable");
+                 }
+             }
+-
+             if (mCachedTranslationLanguages != null) {
+                 result.setTranslationLanguages(mCachedTranslationLanguages);
+             }
+         }
++    }
+ 
+-        mUseAuth = oldUseAuth;
++    // Only the localized language list is shared. Track URLs always come from this video.
++    private List<TranslationLanguage> translationLanguages(String videoId, String clickTrackingParams, String locale) {
++        Context context = GlobalPreferences.context();
++        SharedPreferences cache = context != null ? context.getSharedPreferences("translation_languages", Context.MODE_PRIVATE) : null;
++        long now = System.currentTimeMillis();
++        if (cache != null && locale.equals(cache.getString("locale", null)) && cache.getLong("expires", 0) > now) {
++            try {
++                TranslationLanguage[] saved = new Gson().fromJson(cache.getString("items", null), TranslationLanguage[].class);
++                if (saved != null && saved.length > 0) {
++                    boolean valid = true;
++                    for (TranslationLanguage item : saved) {
++                        if (item == null || item.getLanguageCode() == null || item.getLanguageName() == null) valid = false;
++                    }
++                    if (valid) return Arrays.asList(saved);
++                }
++            } catch (RuntimeException ignored) {
++                // A stale or corrupt cache is equivalent to a miss.
++            }
++        }
++        VideoInfo web = getVideoInfoReal(AppClient.WEB_DUMMY, videoId, clickTrackingParams, false);
++        List<TranslationLanguage> items = web != null ? web.getTranslationLanguages() : null;
++        if (items == null || items.isEmpty()) return null;
++        if (cache != null) {
++            cache.edit().putString("locale", locale).putLong("expires", now + 7L * 86_400_000)
++                    .putString("items", new Gson().toJson(items)).apply();
++        }
++        return items;
+     }
+ 
+     private static boolean shouldObtainExtendedFormats(VideoInfo result) {

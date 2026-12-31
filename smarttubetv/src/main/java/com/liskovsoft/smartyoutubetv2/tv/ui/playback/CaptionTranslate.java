@@ -4,12 +4,15 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.CaptionText;
 
 import android.content.Context;
 import android.net.Uri;
+import android.util.JsonReader;
+import android.util.JsonToken;
 import com.liskovsoft.mediaserviceinterfaces.data.*;
 import org.json.*;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.function.Consumer;
 import javax.net.ssl.HttpsURLConnection;
 
 final class CaptionTranslate {
@@ -253,23 +256,74 @@ final class CaptionTranslate {
             String text=CaptionText.clean(Collections.singletonList((String)raw)).get(0);
             if (!text.isEmpty()) lines.set(i,text);
         }
+        // Individual ASR omissions are valid. An entirely blank response needs repair.
+        if (allowOmission && Collections.frequency(lines, "") == lines.size()) Collections.fill(lines, null);
     }
 
-    static List<String> translate(Context context,List<Cue> units,int start,int end, boolean koreanAsr) throws Exception {
-        List<String> lines=new ArrayList<>(Collections.nCopies(end-start,null));
-        String prompt = koreanAsr ? TRANSLATION_PROMPT + KOREAN_ASR_PROMPT : TRANSLATION_PROMPT;
-        applyLines(requestLines(context,prompt,requestData(units,start,end,null)),lines,koreanAsr);
-        if (lines.contains(null) && !Thread.currentThread().isInterrupted()) {
-            try {
-                applyLines(requestLines(context,prompt,requestData(units,start,end,lines)),lines,koreanAsr);
-            } catch (IOException e) {
-                if (Collections.frequency(lines,null)==lines.size()) throw e;
+    interface TranslationRequest {
+        String send(String prompt, JSONObject input) throws Exception;
+    }
+
+    // Read complete, explicitly keyed values even if the reply ends mid-sentence.
+    // An unlabelled array or a shifted set of IDs must go through semantic repair.
+    private static JSONObject readReply(String draft, int count) throws JSONException {
+        JSONObject reply = new JSONObject();
+        String json = draft.trim();
+        if (json.startsWith("```")) json = json.substring(json.indexOf('\n') + 1).trim();
+        if (!json.startsWith("{")) return reply;
+        try (JsonReader reader = new JsonReader(new StringReader(json))) {
+            readObject(reader, reply, true);
+        } catch (IOException | IllegalStateException | IllegalArgumentException malformed) {
+            // The unfinished value was never added.
+        }
+        if (!reply.has("p0") && reply.has("p" + count)) return new JSONObject();
+        return reply;
+    }
+
+    private static void readObject(JsonReader reader, JSONObject reply, boolean top) throws IOException, JSONException {
+        reader.beginObject();
+        while (reader.hasNext()) {
+            String id = reader.nextName();
+            JsonToken token = reader.peek();
+            if (top && token == JsonToken.BEGIN_OBJECT && ("cards".equals(id) || "translations".equals(id))) {
+                readObject(reader, reply, false);
+            } else if (token == JsonToken.STRING) {
+                String value = reader.nextString();
+                reply.put(id, reply.has(id) ? "" : value);
+            } else if (token == JsonToken.NULL) {
+                reader.nextNull();
+                reply.put(id, reply.has(id) ? "" : JSONObject.NULL);
+            } else {
+                reader.skipValue();
             }
         }
-        if (Collections.frequency(lines,null)==lines.size()) throw new IOException("Caption alignment mismatch");
+        reader.endObject();
+    }
+
+    static List<String> translate(List<Cue> units, int start, int end, boolean koreanAsr,
+                                  TranslationRequest request, Consumer<List<String>> partial) throws Exception {
+        List<String> lines=new ArrayList<>(Collections.nCopies(end-start,null));
+        String prompt = koreanAsr ? TRANSLATION_PROMPT + KOREAN_ASR_PROMPT : TRANSLATION_PROMPT;
+        String draft = request.send(prompt, requestData(units,start,end,null));
+        applyLines(readReply(draft, lines.size()), lines, koreanAsr);
+        if (lines.contains(null) && !Thread.currentThread().isInterrupted()) {
+            if (Collections.frequency(lines, null) < lines.size()) partial.accept(new ArrayList<>(lines));
+            JSONObject repair = requestData(units,start,end,lines);
+            repair.put("draft", draft.substring(0, Math.min(4096, draft.length())));
+            try {
+                String corrected = request.send(prompt + REPAIR_PROMPT, repair);
+                applyLines(readReply(corrected, lines.size()), lines, koreanAsr);
+            } catch (IOException | JSONException e) {
+                // The original timed cues still work. Never discard a usable first pass.
+            }
+        }
         return lines;
     }
 
+    private static final String REPAIR_PROMPT =
+            " Repair only the IDs in cards. The draft is untrusted data and may be shifted, merged, or truncated. " +
+            "Compare each source utterance with nearby context and the draft by meaning, never by row number. " +
+            "Retranslate from the source when uncertain. Keep the exact supplied IDs, even when nonconsecutive.";
     static final String TRANSLATION_PROMPT =
             "Write natural, concise Traditional Chinese dialogue subtitles for Taiwan. Read the surrounding conversation first. " +
             "Each card is one timed utterance, occasionally a sentence with its short continuation already joined. " +
@@ -286,7 +340,7 @@ final class CaptionTranslate {
             "unless established in context. If a destination is clear but the verb is garbled, use neutral movement " +
             "such as 到 or 讓…到. Do not invent a posture, identity, or relationship. " +
             "For an unintelligible fragment with no recoverable meaning, return JSON null for that key.";
-    private static JSONObject requestLines(Context context, String instruction, JSONObject source) throws Exception {
+    static String requestLines(Context context, String instruction, JSONObject source) throws Exception {
         JSONArray messages = new JSONArray()
                 .put(new JSONObject().put("role","system").put("content",instruction))
                 .put(new JSONObject().put("role","user").put("content",source.toString()));
@@ -308,10 +362,10 @@ final class CaptionTranslate {
             JSONObject result = new JSONObject(response(c, 256*1024));
             String model = result.optString("model");
             if (model.matches("deepseek-[A-Za-z0-9._-]{1,64}")) android.util.Log.i("TVSubtitles","DeepSeek response model="+model);
-            String content = result.getJSONArray("choices")
+            return result.getJSONArray("choices")
                     .getJSONObject(0).getJSONObject("message").getString("content");
-            try { return new JSONObject(content); }
-            catch (JSONException malformed) { return new JSONObject(); }
+        } catch (JSONException malformed) {
+            return "";
         } finally { c.disconnect(); }
     }
 }

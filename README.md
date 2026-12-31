@@ -1,3 +1,23 @@
+# Smart Tube for Android TV
+
+[Download the latest APK from this fork](https://github.com/antoncoding/SmartTube-Smoother-UI/releases/latest) for Android TV 9 or newer. Use the standard APK for 32-bit ARM or the `-arm64` APK for 64-bit ARM. Choose **Update** if you already have this build installed.
+
+To share watch history, use the same YouTube profile on both TVs with watch history enabled. In **Settings → General → History**, choose **Auto (use account settings)**.
+
+## Build this fork
+
+From a fresh checkout with JDK 17 and the Android SDK, run the following commands. Apply the playback patch once per clean checkout of the pinned MediaServiceCore submodule.
+
+```sh
+git submodule update --init --recursive
+git -C MediaServiceCore apply ../patches/MediaServiceCore.patch
+./gradlew :smarttubetv:assembleStfdroidRelease
+```
+
+The app ID is `app.smarttube.zhcaption`. The original SmartTube project's documentation and download links follow below.
+
+---
+
 [<img src="images/badge_fdroid.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/app.smarttube.fdroid/)
 [<img src="images/badge_github.png" alt="Get it on GitHub" height="80">](https://github.com/yuliskov/SmartTube/releases)
 

@@ -295,6 +295,12 @@ public class VideoStateController extends BasePlayerController {
     public void onSourceChanged(Video item) {
         // At this stage video isn't loaded yet. So format switch isn't take any resources.
         restoreFormats();
+
+        // Seek before preparation so resuming does not start and cancel requests at zero.
+        if (item != null && !item.isLive && getPlayer() != null) {
+            long position = startPositionMs(item, item.getDurationMs());
+            if (position > 0) getPlayer().setPositionMs(position);
+        }
     }
 
     @Override
@@ -495,7 +501,6 @@ public class VideoStateController extends BasePlayerController {
         }
 
         restorePosition();
-        restorePendingPosition();
         // Player thinks that subs not enabled if I enable it too early (e.g. on source change event).
         //restoreSubtitleFormat();
 
@@ -542,34 +547,28 @@ public class VideoStateController extends BasePlayerController {
         Playlist.instance().sync(video);
     }
 
+    private long startPositionMs(Video item, long durationMs) {
+        if (item.pendingPosMs > 0) return item.pendingPosMs;
+        State state = getStateService().getByVideoId(item.videoId);
+        if (item.isLive && (state == null || state.durationMs - state.positionMs < Math.max(NEAR_LIVE_EDGE_MS, getLiveThresholdMs()))) {
+            return durationMs - getLiveBufferMs();
+        }
+        if (durationMs > MUSIC_VIDEO_MAX_DURATION_MS && isStateOutdated(state, item)) {
+            return item.getPositionMs();
+        }
+        return state == null ? -1 : state.positionMs;
+    }
+
     private void restorePosition() {
         Video item = getVideo();
+        if (getPlayer() == null || item == null) return;
 
-        if (getPlayer() == null || item == null) {
-            return;
+        // Live edges and some web progress values need the actual media duration.
+        long position = startPositionMs(item, getPlayer().getDurationMs());
+        if (position >= 0 && position != getPlayer().getPositionMs()) {
+            getPlayer().setPositionMs(position);
         }
-
-        State state = getStateService().getByVideoId(item.videoId);
-
-        boolean stateIsOutdated = isStateOutdated(state, item);
-        if (stateIsOutdated) { // check that the user logged in
-            // Web state is buggy on short videos (e.g. video clips)
-            boolean isLongVideo = getPlayer().getDurationMs() > MUSIC_VIDEO_MAX_DURATION_MS;
-            if (isLongVideo) {
-                state = new State(item, item.getPositionMs());
-            }
-        }
-
-        // Set actual position for live videos with uncommon length
-        if (item.isLive && (state == null || state.durationMs - state.positionMs < Math.max(NEAR_LIVE_EDGE_MS, getLiveThresholdMs()))) {
-            // Add buffer. Should I take into account segment offset???
-            state = new State(item, getPlayer().getDurationMs() - getLiveBufferMs());
-        }
-
-        // Do I need to check that item isn't live? (state != null && !item.isLive)
-        if (state != null) {
-            getPlayer().setPositionMs(state.positionMs);
-        }
+        if (item.pendingPosMs > 0) item.pendingPosMs = 0;
 
         if (!mIsPlayBlocked) {
             boolean playEnabled = isPlayEnabled();
@@ -590,22 +589,6 @@ public class VideoStateController extends BasePlayerController {
         }
 
         MediaServiceManager.instance().updateHistory(video, Math.max(getPlayer().getPositionMs(), 3_000)); // 0 == fully watched
-    }
-
-    /**
-     * Restore position from description time code
-     */
-    private void restorePendingPosition() {
-        if (getPlayer() == null || getVideo() == null) {
-            return;
-        }
-
-        Video item = getVideo();
-
-        if (item.pendingPosMs > 0) {
-            getPlayer().setPositionMs(item.pendingPosMs);
-            item.pendingPosMs = 0;
-        }
     }
 
     private void restoreSpeedAndPositionIfNeeded() {

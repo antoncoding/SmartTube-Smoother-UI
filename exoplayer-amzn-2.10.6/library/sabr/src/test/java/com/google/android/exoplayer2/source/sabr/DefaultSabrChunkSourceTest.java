@@ -31,6 +31,7 @@ import com.google.android.exoplayer2.source.sabr.manifest.Representation;
 import com.google.android.exoplayer2.source.sabr.manifest.SabrManifest;
 import com.google.android.exoplayer2.source.sabr.manifest.SegmentBase.SingleSegmentBase;
 import com.google.android.exoplayer2.source.sabr.protos.videostreaming.StreamerContext.ClientInfo;
+import com.google.android.exoplayer2.source.sabr.protos.videostreaming.VideoPlaybackAbrRequest;
 import com.google.android.exoplayer2.trackselection.FixedTrackSelection;
 import com.google.android.exoplayer2.upstream.ByteArrayDataSource;
 import com.google.android.exoplayer2.upstream.DataSpec;
@@ -215,20 +216,41 @@ public class DefaultSabrChunkSourceTest {
     }
 
     @Test
-    public void videoInitializationStillUsesSabrPost() {
+    public void startAtZeroCanReadMediaInTheInitResponse() {
+        DefaultSabrChunkSource source = createSource(videoWithInit());
+        ChunkHolder out = new ChunkHolder();
+        source.getNextChunk(0, 0, Collections.emptyList(), out);
+
+        assertTrue(out.chunk instanceof ContainerMediaChunk);
+        assertEquals(DataSpec.HTTP_METHOD_POST, out.chunk.dataSpec.httpMethod);
+        assertEquals(SABR_URL + "&rn=0", out.chunk.dataSpec.uri.toString());
+        assertEquals(0, out.chunk.endTimeUs); // empty response must not count as buffered
+        MediaChunk first = (MediaChunk) out.chunk;
+        source.onChunkLoadCompleted(first);
+        out.clear();
+        source.getNextChunk(0, 0, Collections.singletonList(first), out);
+        assertTrue(out.chunk instanceof InitializationChunk); // no formats arrived, fall back
+    }
+
+    @Test
+    public void resumeAsksForInitAndMediaAtTheSavedPosition() throws Exception {
+        ChunkHolder out = new ChunkHolder();
+        createSource(videoWithInit()).getNextChunk(5_000_000, 5_000_000, Collections.emptyList(), out);
+        assertTrue(out.chunk instanceof ContainerMediaChunk);
+        VideoPlaybackAbrRequest request = VideoPlaybackAbrRequest.parseFrom(out.chunk.dataSpec.httpBody);
+        assertEquals(5_000, request.getClientAbrState().getPlayerTimeMs());
+        assertEquals(0, request.getSelectedFormatIdsCount());
+        assertEquals(5_000_000, out.chunk.endTimeUs);
+        assertEquals(DataSpec.HTTP_METHOD_POST, out.chunk.dataSpec.httpMethod);
+        assertEquals(SABR_URL + "&rn=0", out.chunk.dataSpec.uri.toString());
+    }
+
+    private static SabrManifest videoWithInit() {
         Representation representation = Representation.newInstance(
                 createVideoFormat(), SABR_URL,
                 new SingleSegmentBase(new RangedUri(null, 0, 100), 1, 0, 0, 0));
-        SabrManifest manifest = createManifest(
-                DURATION_MS, null,
+        return createManifest(DURATION_MS, null,
                 new AdaptationSet(0, C.TRACK_TYPE_VIDEO, Collections.singletonList(representation)));
-        ChunkHolder out = new ChunkHolder();
-
-        createSource(manifest).getNextChunk(0, 0, Collections.emptyList(), out);
-
-        assertTrue(out.chunk instanceof InitializationChunk);
-        assertEquals(DataSpec.HTTP_METHOD_POST, out.chunk.dataSpec.httpMethod);
-        assertEquals(SABR_URL + "&rn=0", out.chunk.dataSpec.uri.toString());
     }
 
     private static void assertSabrRequest(Format format, int trackType) {

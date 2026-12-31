@@ -1,7 +1,5 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.playback;
 
-import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.CaptionText;
-
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -312,6 +310,14 @@ final class CaptionSession {
         Log.i("TVSubtitles", "Unavailable: " + message);
         ui.post(() -> { if (version == generation) { stop(); message(message); } });
     }
+    static String displayText(CaptionTranslate.Cue phrase, CaptionTranslate.Cue original) {
+        // A joined phrase may span two distinct source cues. Follow the original clock
+        // while waiting for a translation or if both attempts missed this ID.
+        if (phrase == null || phrase.translated == null || phrase.missingTranslation)
+            return original == null ? null : original.text;
+        return phrase.translated.isEmpty() ? null : phrase.translated; // deliberate ASR omission
+    }
+
     private void render() {
         if (!enabled || !player.isAdded() || chineseCues.isEmpty()) return;
         long time = player.getPositionMs();
@@ -322,9 +328,7 @@ final class CaptionSession {
         int index = CaptionPhrases.indexAt(chineseCues,time);
         long chineseEnd = CaptionPhrases.endAt(chineseCues,index);
         CaptionTranslate.Cue phrase = time < chineseEnd ? chineseCues.get(index) : null;
-        String text = phrase == null ? null : localChinese && !convertChinese ? phrase.text : phrase.translated;
-        // A missing phrase after repair falls back to the actual current source cue.
-        if (text != null && text.isEmpty()) text = phrase.missingTranslation && original != null ? original.text : null;
+        String text = displayText(phrase, original);
         boolean visible = text != null || (dual && original != null);
         if (visible) {
             if (text != null && status.getVisibility() == View.VISIBLE) {
@@ -353,8 +357,8 @@ final class CaptionSession {
         }
         long nextBoundary = index + 1 < chineseCues.size() ? chineseCues.get(index+1).start : Long.MAX_VALUE;
         if (chineseEnd > time) nextBoundary = Math.min(nextBoundary,chineseEnd);
-        if (dual && originalIndex + 1 < cues.size()) nextBoundary = Math.min(nextBoundary,cues.get(originalIndex+1).start);
-        if (dual && originalEnd > time) nextBoundary = Math.min(nextBoundary,originalEnd);
+        if (originalIndex + 1 < cues.size()) nextBoundary = Math.min(nextBoundary,cues.get(originalIndex+1).start);
+        if (originalEnd > time) nextBoundary = Math.min(nextBoundary,originalEnd);
         long delayMs = 450;
         if (player.isPlaying() && nextBoundary != Long.MAX_VALUE) {
             double speed = Math.max(0.1, player.getSpeed());
@@ -379,8 +383,11 @@ final class CaptionSession {
             JSONArray array = new JSONArray(new String(Files.readAllBytes(file.toPath()),StandardCharsets.UTF_8));
             if (array.length() != count) return null;
             List<String> result = new ArrayList<>();
-            for (int i=0; i<count; i++) result.add(array.getString(i));
-            return result;
+            for (int i = 0; i < count; i++) {
+                if (!(array.opt(i) instanceof String)) return null;
+                result.add(array.getString(i));
+            }
+            return Collections.frequency(result, "") == count ? null : result;
         } catch (Exception e) { return null; }
     }
     private void translateBatch(int first) {
@@ -405,27 +412,17 @@ final class CaptionSession {
                     origin = lines == null ? "API" : "Cache";
                     if (lines == null) {
                         if (Thread.currentThread().isInterrupted()) return;
-                        lines = CaptionTranslate.translate(context,source,first,last,automaticKorean);
+                        lines = CaptionTranslate.translate(source, first, last, automaticKorean,
+                                (prompt, input) -> CaptionTranslate.requestLines(context, prompt, input),
+                                partial -> publish(version, first, partial, false));
                         if (!lines.contains(null)) {
                             try { Files.write(file.toPath(), new JSONArray(lines).toString().getBytes(StandardCharsets.UTF_8)); }
                             catch (IOException ignored) {}
                         }
                     }
                 }
-                final List<String> result = CaptionText.clean(lines);
-                ui.post(() -> {
-                    if (version != generation) return;
-                    for (int i = first; i < last; i++) {
-                        CaptionTranslate.Cue cue = source.get(i);
-                        String line = result.get(i-first);
-                        cue.missingTranslation = line == null;
-                        cue.translated = line == null ? "" : line;
-                    }
-                    if (result.contains(null)) Log.i("TVSubtitles", "Used source for unrecovered cue IDs");
-                    busy = false;
-                    Log.i("TVSubtitles", origin + " batch at " + source.get(first).start);
-                    refreshPosition();
-                });
+                Log.i("TVSubtitles", origin + " batch at " + source.get(first).start);
+                publish(version, first, lines, true);
             } catch (Exception e) {
                 String detail = e.getMessage() == null ? "" : e.getMessage();
                 String reason;
@@ -438,12 +435,26 @@ final class CaptionSession {
                 else if (e instanceof java.net.SocketTimeoutException) reason = "翻譯連線逾時";
                 else if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException) reason = "無法連上翻譯服務";
                 else if (e instanceof javax.net.ssl.SSLException) reason = "無法建立安全的翻譯連線";
-                else if (e instanceof org.json.JSONException || detail.equals("Caption alignment mismatch") || detail.equals("Invalid caption")) reason = "翻譯結果與字幕行數不符";
                 else reason = "無法取得翻譯，請重新開啟翻譯";
                 Log.w("TVSubtitles","Translation failed: " + e.getClass().getSimpleName() +
                         (detail.matches("HTTP [0-9]{3}") ? " " + detail : ""));
                 fail(version,reason);
             }
+        });
+    }
+
+    private void publish(int version, int first, List<String> lines, boolean complete) {
+        ui.post(() -> {
+            if (version != generation) return;
+            for (int i = 0; i < lines.size(); i++) {
+                CaptionTranslate.Cue cue = chineseCues.get(first + i);
+                String line = lines.get(i);
+                if (!complete && line == null) continue;
+                cue.missingTranslation = line == null;
+                cue.translated = line == null ? "" : line;
+            }
+            if (complete) busy = false;
+            refreshPosition();
         });
     }
 }

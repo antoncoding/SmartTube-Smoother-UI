@@ -100,16 +100,10 @@ public class ExoPlayerInitializer {
     private DefaultLoadControl createLoadControl() {
         DefaultLoadControl.Builder baseBuilder = new DefaultLoadControl.Builder();
 
-        // Default values
-        //DefaultLoadControl.DEFAULT_MIN_BUFFER_MS // 15_000
-        //DefaultLoadControl.DEFAULT_MAX_BUFFER_MS // 50_000
-        //DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS // 2_500
-        //DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS // 5_000
-
-        // Default values
         int minBufferMs = 30_000;
         int maxBufferMs = 30_000;
-        int bufferForPlaybackMs = 2_500;
+        // Start with half a second of playout. Keep the full recovery buffer after a stall.
+        int bufferForPlaybackMs = 500;
         int bufferForPlaybackAfterRebufferMs = 5_000;
 
         switch (mPlayerData.getVideoBufferType()) {
@@ -134,8 +128,6 @@ public class ExoPlayerInitializer {
             case PlayerData.BUFFER_LOW:
                 minBufferMs = 5_000; // LIVE fix
                 maxBufferMs = 5_000; // LIVE fix
-                //bufferForPlaybackMs = 1_000;
-                //bufferForPlaybackAfterRebufferMs = 1_000;
                 break;
         }
 
