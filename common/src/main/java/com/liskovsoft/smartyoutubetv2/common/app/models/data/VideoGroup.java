@@ -9,6 +9,7 @@ import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService.State;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
+import com.liskovsoft.smartyoutubetv2.common.R;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -82,11 +83,13 @@ public class VideoGroup {
             videoGroup.mId = topItem.getGroup().getId();
             videoGroup.mTitle = topItem.getGroup().getTitle();
         }
-        videoGroup.mVideos = items;
+        // Local queues may be shared with playback. Filter a copy, never the original.
+        videoGroup.mVideos = new ArrayList<>(items);
+        Helpers.removeIf(videoGroup.mVideos, video -> video.isShorts);
         videoGroup.mPosition = groupPosition;
         videoGroup.mSection = section;
 
-        for (Video item : items) {
+        for (Video item : videoGroup.mVideos) {
             // Section as playlist fix. Don't change the root.
             if (item.getGroup() == null || section != null) {
                 item.setGroup(videoGroup);
@@ -108,7 +111,7 @@ public class VideoGroup {
         //videoGroup.mId = !TextUtils.isEmpty(videoGroup.mTitle) ? videoGroup.mTitle.hashCode() : videoGroup.hashCode();
         videoGroup.mId = videoGroup.hashCode();
 
-        if (mediaGroup == null) {
+        if (mediaGroup == null || isShortsShelf(mediaGroup)) {
             return videoGroup;
         }
 
@@ -129,7 +132,7 @@ public class VideoGroup {
     public static VideoGroup from(VideoGroup baseGroup, MediaGroup mediaGroup) {
         baseGroup.mMediaGroup = mediaGroup;
 
-        if (mediaGroup == null) {
+        if (mediaGroup == null || isShortsShelf(mediaGroup)) {
             return baseGroup;
         }
 
@@ -221,17 +224,16 @@ public class VideoGroup {
         return mSection;
     }
 
-    public boolean isShorts() {
-        if (isEmpty()) {
-            return false;
-        }
-
-        for (int i = 0; i < Math.min(8, mVideos.size()); i++) {
-             if (!mVideos.get(i).isShorts)
-                 return false;
-        }
-
-        return true;
+    // Some TV search responses label the shelf but omit the reel flag on every tile.
+    static boolean isShortsShelf(MediaGroup group) {
+        if (group.getType() == MediaGroup.TYPE_SHORTS) return true;
+        String title = group.getTitle();
+        if (title == null) return false;
+        String name = title.trim();
+        return "Shorts".equalsIgnoreCase(name) || "YouTube Shorts".equalsIgnoreCase(name)
+                || "短影片".equals(name) || "短视频".equals(name)
+                || (GlobalPreferences.isInitialized() &&
+                    name.equalsIgnoreCase(GlobalPreferences.context().getString(R.string.header_shorts)));
     }
 
     public boolean isChapters() {
@@ -454,7 +456,9 @@ public class VideoGroup {
     }
 
     public void add(int idx, Video video) {
-        if (video == null || video.isEmpty() || isChannelBlocked(video) || isWatchedSuggestion(video)) {
+        // Covers mixed shelves, paginated results and related videos outside the API filters.
+        if (video == null || video.isShorts || getType() == MediaGroup.TYPE_SHORTS ||
+                video.isEmpty() || isChannelBlocked(video) || isWatchedSuggestion(video)) {
             return;
         }
 

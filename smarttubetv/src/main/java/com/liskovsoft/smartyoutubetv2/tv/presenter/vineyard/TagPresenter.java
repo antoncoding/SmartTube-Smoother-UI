@@ -4,7 +4,6 @@ import android.os.Build.VERSION;
 import android.view.ViewGroup;
 
 import androidx.core.content.ContextCompat;
-import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.search.vineyard.Tag;
@@ -21,7 +20,7 @@ public class TagPresenter extends LongClickPresenter {
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent) {
         sDefaultBackgroundColor =
-                ContextCompat.getColor(parent.getContext(), Helpers.getThemeAttr(parent.getContext(), R.attr.cardDefaultBackground));
+                ContextCompat.getColor(parent.getContext(), R.color.tv_panel);
         sDefaultTextColor =
                 ContextCompat.getColor(parent.getContext(), R.color.card_default_text);
         sSelectedBackgroundColor =

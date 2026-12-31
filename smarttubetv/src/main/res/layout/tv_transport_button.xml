@@ -1,0 +1,25 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/button"
+    android:layout_width="@dimen/lb_control_button_diameter"
+    android:layout_height="@dimen/lb_control_button_height"
+    android:background="@drawable/tv_action"
+    android:focusable="true"
+    android:focusableInTouchMode="false"
+    android:clickable="true">
+    <ImageView
+        android:id="@+id/icon"
+        android:layout_width="@dimen/lb_control_icon_width"
+        android:layout_height="@dimen/lb_control_icon_height"
+        android:layout_gravity="center"
+        android:duplicateParentState="true"
+        android:tint="@color/tv_transport_icon"
+        android:tintMode="src_atop"/>
+    <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.TvText
+        android:id="@+id/label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:duplicateParentState="true"
+        android:textSize="13sp"
+        android:textColor="@color/tv_action_text"/>
+</FrameLayout>

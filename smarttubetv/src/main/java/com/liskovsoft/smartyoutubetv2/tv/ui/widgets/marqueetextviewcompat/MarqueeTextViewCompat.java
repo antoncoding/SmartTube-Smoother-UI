@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.marqueetextviewcompat;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.TvText;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.os.Build;
@@ -116,7 +117,8 @@ public class MarqueeTextViewCompat extends TextView {
             mSpeed = dpToPx(DEFAULT_SPEED, getContext());
         }
 
-        mTextView = new TextView(getContext(), attrs);
+        TvText.apply(this);
+        mTextView = new TvText(getContext(), attrs);
         mTextView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         mTextView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,

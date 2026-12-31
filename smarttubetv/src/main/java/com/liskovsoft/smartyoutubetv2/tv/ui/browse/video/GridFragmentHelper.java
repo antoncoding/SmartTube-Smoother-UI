@@ -142,7 +142,7 @@ public class GridFragmentHelper {
 
         // Find out could we continue an existing one (vertical scroll YouTube layout)
         if (existingAdapter == null) {
-            Float value = sMaxColsNum.get(group.isShorts() ? R.dimen.shorts_card_width : R.dimen.card_width);
+            Float value = sMaxColsNum.get(R.dimen.card_width);
             int minAdapterSize = value != null ? value.intValue() : MIN_ADAPTER_SIZE;
 
             for (VideoGroupObjectAdapter adapter : mediaGroupAdapters.values()) {
@@ -183,7 +183,6 @@ public class GridFragmentHelper {
                 && group.getMediaGroup() != null
                 && group.getMediaGroup().getNextPageKey() == null
                 && lastGroup.getType() == group.getType()
-                && lastGroup.isShorts() == group.isShorts()
                 && (Helpers.equals(lastGroup.getTitle(), group.getTitle())
                     || lastGroup.getTitle() == null); // we could set title to null in the previous iteration
         return matchedRowFound;

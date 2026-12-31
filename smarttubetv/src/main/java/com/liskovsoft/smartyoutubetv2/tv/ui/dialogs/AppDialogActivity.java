@@ -4,7 +4,10 @@ import android.app.Activity;
 import android.content.pm.ActivityInfo;
 import android.os.Build.VERSION;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.View;
+import android.widget.FrameLayout;
 
 import androidx.fragment.app.Fragment;
 
@@ -16,6 +19,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.GlobalKeyTranslator;
 import com.liskovsoft.smartyoutubetv2.common.misc.PlayerKeyTranslator;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.common.misc.MotherActivity;
 import com.liskovsoft.smartyoutubetv2.tv.ui.playback.PlaybackActivity;
@@ -24,6 +28,7 @@ public class AppDialogActivity extends MotherActivity {
     private static final String TAG = AppDialogActivity.class.getSimpleName();
     private AppDialogFragment mFragment;
     private GlobalKeyTranslator mGlobalKeyTranslator;
+    private View player;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,6 +39,46 @@ public class AppDialogActivity extends MotherActivity {
 
         mGlobalKeyTranslator = new PlayerKeyTranslator(this);
         mGlobalKeyTranslator.apply();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        View panel = findViewById(R.id.settings_preference_fragment_container);
+        if (panel != null) panel.post(() -> placePanel(panel));
+    }
+
+    private void placePanel(View panel) {
+        if (!panel.isAttachedToWindow() || isFinishing() || mFragment.isOverlay()) return;
+        PlaybackView playback = PlaybackPresenter.instance(this).getView();
+        View video = playback instanceof Fragment ? ((Fragment) playback).getView() : null;
+        if (video == null || !video.isShown() || video.getWidth() == 0 || playback.isInPIPMode()
+                || ViewManager.instance(this).getTopView() != PlaybackView.class) {
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x99111114));
+            return;
+        }
+
+        if (PlayerTweaksData.instance(this).isDontResizeVideoToFitDialogEnabled()) return;
+        playback.showControls(false);
+        // Measure the actual panel once. The video and both caption layers share this transform.
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+        boolean left = (Gravity.getAbsoluteGravity(lp.gravity, panel.getLayoutDirection())
+                & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.LEFT;
+        int gap = lp.leftMargin;
+        float offset = (panel.getWidth() + gap) / 2f;
+        float scale = 1f - (panel.getWidth() + 3f * gap) / video.getWidth();
+        if (scale < .35f) return;
+        player = video;
+        player.animate().translationX(left ? offset : -offset).scaleX(scale).scaleY(scale).setDuration(200);
+    }
+
+    @Override
+    protected void onStop() {
+        if (player != null) {
+            player.animate().translationX(0).scaleX(1).scaleY(1).setDuration(180);
+            player = null;
+        }
+        super.onStop();
     }
 
     @Override

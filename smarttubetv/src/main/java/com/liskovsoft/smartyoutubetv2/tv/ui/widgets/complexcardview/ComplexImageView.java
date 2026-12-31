@@ -109,7 +109,7 @@ public class ComplexImageView extends RelativeLayout {
             return;
         }
 
-        mBadgeText.setBackgroundColor(color);
+        mBadgeText.getBackground().mutate().setColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
     }
 
     /**

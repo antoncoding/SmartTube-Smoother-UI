@@ -20,7 +20,7 @@ import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.ImageView;
 import android.widget.TextView;
-import androidx.leanback.R;
+import com.liskovsoft.smartyoutubetv2.tv.R;
 import androidx.leanback.widget.Action;
 import androidx.leanback.widget.PlaybackControlsRow;
 import androidx.leanback.widget.Presenter;
@@ -34,9 +34,9 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.playback.actions.PaddingAction;
  */
 public class ControlButtonPresenterSelector extends PresenterSelector {
     private final ControlButtonPresenter mPrimaryPresenter =
-            new ControlButtonPresenter(R.layout.lb_control_button_primary);
+            new ControlButtonPresenter(R.id.primary_hint);
     private final ControlButtonPresenter mSecondaryPresenter =
-            new ControlButtonPresenter(R.layout.lb_control_button_secondary);
+            new ControlButtonPresenter(R.id.secondary_hint);
     private final Presenter[] mPresenters = new Presenter[]{mPrimaryPresenter};
 
     public ControlButtonPresenterSelector(boolean tooltipsEnabled) {
@@ -84,18 +84,25 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
     }
 
     public static class ControlButtonPresenter extends Presenter {
-        private int mLayoutResourceId;
+        private final int hintId;
         private boolean tooltipsEnabled;
 
-        ControlButtonPresenter(int layoutResourceId) {
-            mLayoutResourceId = layoutResourceId;
+        ControlButtonPresenter(int hintId) {
+            this.hintId = hintId;
         }
 
         @Override
         public ViewHolder onCreateViewHolder(ViewGroup parent) {
             View v = LayoutInflater.from(parent.getContext())
-                    .inflate(mLayoutResourceId, parent, false);
+                    .inflate(R.layout.tv_transport_button, parent, false);
+            v.setOnFocusChangeListener((button, focused) -> updateHint(button, focused));
             return new ActionViewHolder(v);
+        }
+
+        private void updateHint(View button, boolean focused) {
+            if (!tooltipsEnabled) return;
+            TextView hint = button.getRootView().findViewById(hintId);
+            if (hint != null) hint.setText(focused ? button.getContentDescription() : null);
         }
 
         // Used inside: com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tweaks.ControlBarPresenter.ViewHolder.bindControlToAction()
@@ -126,11 +133,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 vh.mFocusableView.sendAccessibilityEvent(
                         AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
 
-                // MOD: enable control tooltips
-                if (tooltipsEnabled) {
-                    boolean translation = action.getId() == com.liskovsoft.smartyoutubetv2.tv.R.id.action_translate_captions;
-                    TooltipCompatHandler.setTooltipText(vh.mFocusableView, translation ? null : action.getLabel1());
-                }
+                if (vh.mFocusableView.hasFocus()) updateHint(vh.mFocusableView, true);
             }
         }
 

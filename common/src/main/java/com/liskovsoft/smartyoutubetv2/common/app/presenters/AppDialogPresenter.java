@@ -21,7 +21,6 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
     private static AppDialogPresenter sInstance;
     private final Handler mHandler;
     private final Runnable mCloseDialog = this::closeDialog;
-    private final Set<Runnable> mOnStart = new HashSet<>();
     private final Set<Runnable> mOnFinish = new HashSet<>();
     private CharSequence mTitle;
     private long mTimeoutMs;
@@ -69,7 +68,6 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
         mHandler.removeCallbacks(mCloseDialog);
         resetData();
         mBackupCategories = null; // Mem leak fix (UiOption callback holds PlaybackActivity)
-        mOnStart.clear();
         mOnFinish.clear();
     }
 
@@ -97,7 +95,6 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
     @Override
     public void onViewInitialized() {
         getView().show(mBackupCategories, mBackupTitle, mBackupIsExpandable, mBackupIsTransparent, mBackupIsOverlay, mBackupId);
-        Utils.runMyCallbacks(mOnStart);
     }
 
     /**
@@ -215,10 +212,6 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
 
     public void setCloseTimeoutMs(long timeoutMs) {
         mTimeoutMs = timeoutMs;
-    }
-
-    public void setOnStart(Runnable onStart) {
-        Utils.addMyCallback(mOnStart, onStart);
     }
 
     public void setOnFinish(Runnable onFinish) {

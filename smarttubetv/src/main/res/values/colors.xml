@@ -13,7 +13,7 @@
     <color name="search_opaque_yellow">#ffaa3f</color>
 
     <!-- Card view colors -->
-    <color name="card_selected_background_white">#FFFFFF</color>
+    <color name="card_selected_background_white">@color/tv_white</color>
     <color name="card_selected_background_white_grey">#D3D3D3</color>
     <color name="card_selected_background_yellow">#ffaa3f</color>
     <color name="card_selected_background_grey">#343434</color>
@@ -21,7 +21,7 @@
     <color name="card_selected_text_grey">#343434</color>
     <color name="card_default_background">#0096a6</color>
     <color name="card_default_background_dark">#004B53</color>
-    <color name="card_default_text">#FFFFFF</color>
+    <color name="card_default_text">@color/tv_white</color>
 
     <!-- Browse fragment colors -->
     <color name="shelf_background">#282828</color>
@@ -31,10 +31,10 @@
     <color name="player_background">#FF000000</color>
 
     <!-- Dark color scheme -->
-    <color name="scheme_grey_background">#181818</color>
-    <color name="scheme_grey_background_dark">#181818</color>
-    <color name="scheme_grey_shelf_background_dark">#000000</color>
-    <color name="scheme_grey_card_background_dark">#121212</color>
+    <color name="scheme_grey_background">@color/tv_panel</color>
+    <color name="scheme_grey_background_dark">@color/tv_ink</color>
+    <color name="scheme_grey_shelf_background_dark">@color/tv_canvas</color>
+    <color name="scheme_grey_card_background_dark">@color/tv_canvas</color>
 
     <!-- Red color scheme -->
     <color name="scheme_red_background">#131313</color>
@@ -60,8 +60,8 @@
     <color name="foreground_material_light_mod">@android:color/black</color>
 
     <!-- Default Orb buttons colors: search, accounts, search settings etc -->
-    <color name="orb_color">@color/grey</color>
-    <color name="orb_bright_color">@color/grey</color>
+    <color name="orb_color">@color/tv_key</color>
+    <color name="orb_bright_color">@color/tv_key</color>
     <color name="orb_icon_color">@color/white</color>
 
     <!-- Search page mic button color -->

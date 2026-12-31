@@ -32,6 +32,7 @@ import com.liskovsoft.smartyoutubetv2.common.utils.IntentExtractor;
 import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
+import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -166,6 +167,10 @@ public class SplashPresenter extends BasePresenter<SplashView> {
             // 1) Auth token storage init
             // 2) Media service language setup (I assume that context has proper language)
             GlobalPreferences.instance(getContext());
+            MediaServiceData data = MediaServiceData.instance();
+            if (!data.isContentHidden(MediaServiceData.CONTENT_SHORTS_ALL)) {
+                data.setContentHidden(MediaServiceData.CONTENT_SHORTS_ALL, true);
+            }
         }
     }
 

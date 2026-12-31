@@ -187,6 +187,7 @@ public final class Video {
         video.playlistParams = item.playlistParams;
         video.reloadPageKey = item.getReloadPageKey();
         video.isLive = item.isLive;
+        video.isShorts = item.isShorts;
         video.isUpcoming = item.isUpcoming;
         video.clickTrackingParams = item.clickTrackingParams;
         video.mediaItem = item.mediaItem;
@@ -840,6 +841,7 @@ public final class Video {
         video.fromQueue = fromQueue;
         video.bgImageUrl = bgImageUrl;
         video.isLive = isLive;
+        video.isShorts = isShorts;
         video.isUpcoming = isUpcoming;
         video.nextMediaItem = nextMediaItem;
         video.shuffleMediaItem = shuffleMediaItem;
@@ -858,6 +860,7 @@ public final class Video {
         }
 
         MediaItem nextVideo = metadata.getNextVideo();
+        if (nextVideo != null && nextVideo.isShorts()) nextVideo = null;
 
         // BUGFIX: player closed after last video from the remote queue
         if (nextVideo == null && isRemote) {
@@ -868,6 +871,7 @@ public final class Video {
                 BlockedChannelData blockedChannelData = BlockedChannelData.instance(GlobalPreferences.context());
                 nextVideo = Helpers.findFirst(mediaItems,
                         item -> {
+                            if (item == null || item.isShorts()) return false;
                             if (blockedChannelData.isEmpty()) {
                                 return item.getVideoId() != null;
                             }

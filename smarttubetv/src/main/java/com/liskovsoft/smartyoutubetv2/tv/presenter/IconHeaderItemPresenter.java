@@ -38,14 +38,18 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
 
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup viewGroup) {
-        mUnselectedAlpha = viewGroup.getResources()
-                .getFraction(R.fraction.lb_browse_header_unselect_alpha, 1, 1);
+        mUnselectedAlpha = .82f;
         LayoutInflater inflater = (LayoutInflater) viewGroup.getContext()
                 .getSystemService(Context.LAYOUT_INFLATER_SERVICE);
         mDefaultIcon = new ColorDrawable(ContextCompat.getColor(viewGroup.getContext(), R.color.lb_grey));
 
-        View view = inflater.inflate(R.layout.icon_header_item, null);
-        view.setAlpha(mUnselectedAlpha); // Initialize icons to be at half-opacity.
+        View view = inflater.inflate(R.layout.icon_header_item, viewGroup, false);
+        view.setAlpha(mUnselectedAlpha);
+        view.setOnFocusChangeListener((row, focused) -> {
+            int ink = ContextCompat.getColor(row.getContext(), focused ? R.color.tv_ink : R.color.tv_white);
+            ((TextView) row.findViewById(R.id.header_label)).setTextColor(ink);
+            if (mIconUrl == null) ((ImageView) row.findViewById(R.id.header_icon)).setColorFilter(ink);
+        });
 
         return new ViewHolder(view);
     }

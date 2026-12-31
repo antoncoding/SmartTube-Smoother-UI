@@ -2,11 +2,9 @@ package com.liskovsoft.smartyoutubetv2.common.utils;
 
 import android.content.Context;
 import android.text.InputType;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
-import androidx.appcompat.app.AlertDialog;
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -37,11 +35,9 @@ public class SimpleEditDialog {
     }
 
     private static void show(Context context, String dialogTitle, String dialogHint, String defaultValue, OnChange onChange, Runnable onDismiss, boolean isPassword) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, R.style.AppDialog);
-        LayoutInflater inflater = LayoutInflater.from(context);
-        View contentView = inflater.inflate(R.layout.simple_edit_dialog, null);
-
-        EditText editField = contentView.findViewById(R.id.simple_edit_value);
+        TvFormDialog configDialog = new TvFormDialog(context, dialogTitle, R.layout.simple_edit_dialog);
+        View confirm = configDialog.findViewById(android.R.id.button1);
+        EditText editField = configDialog.findViewById(R.id.simple_edit_value);
         if (isPassword) {
             editField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         }
@@ -55,15 +51,6 @@ public class SimpleEditDialog {
             editField.setSelection(defaultValue.length());
         }
 
-        // keep empty, will override below.
-        // https://stackoverflow.com/a/15619098/5379584
-        AlertDialog configDialog = builder
-                .setTitle(dialogTitle)
-                .setView(contentView)
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> { })
-                .setNegativeButton(android.R.string.cancel, (dialog, which) -> { })
-                .create();
-
         if (onDismiss != null) {
             configDialog.setOnDismissListener(dialog -> onDismiss.run());
         }
@@ -71,10 +58,10 @@ public class SimpleEditDialog {
         editField.setOnEditorActionListener((v, actionId, event) -> {
             switch (actionId) {
                 case EditorInfo.IME_ACTION_NEXT:
-                    configDialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+                    confirm.requestFocus();
                     return true;
                 case EditorInfo.IME_ACTION_DONE:
-                    configDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                    confirm.performClick();
                     return true;
             }
             return false;
@@ -90,7 +77,7 @@ public class SimpleEditDialog {
             return;
         }
 
-        configDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener((view) -> {
+        confirm.setOnClickListener((view) -> {
             String newValue = editField.getText().toString();
 
             if (newValue.isEmpty()) {
@@ -105,9 +92,5 @@ public class SimpleEditDialog {
                 configDialog.dismiss();
             }
         });
-
-        configDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener((view) -> configDialog.dismiss());
-
-        //editField.setNextFocusDownId(configDialog.getButton(AlertDialog.BUTTON_POSITIVE).getId()); // OK button
     }
 }

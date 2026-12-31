@@ -1,0 +1,24 @@
+<resources>
+    <color name="tv_canvas">#111114</color>
+    <color name="tv_panel">#29282E</color>
+    <color name="tv_key">#38373D</color>
+    <color name="tv_white">#F9F9FB</color>
+    <color name="tv_ink">#18181B</color>
+    <color name="tv_muted">#BBB8C2</color>
+    <color name="tv_mint">#73E4C6</color>
+    <style name="TvFormButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginHorizontal">4dp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:paddingHorizontal">8dp</item>
+        <item name="android:background">@drawable/tv_action</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:fontFamily">@font/inter_tv</item>
+        <item name="android:textColor">@color/tv_action_text</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+</resources>

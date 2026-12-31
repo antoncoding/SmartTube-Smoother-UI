@@ -28,6 +28,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.ColorInt;
 import androidx.leanback.R;
+import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.TvText;
 import androidx.leanback.widget.AbstractDetailsDescriptionPresenter;
 import androidx.leanback.widget.Action;
 import androidx.leanback.widget.ObjectAdapter;
@@ -558,6 +559,14 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
                     descriptionPresenter.onCreateViewHolder(mDescriptionDock);
             if (mDescriptionViewHolder != null) {
                 mDescriptionDock.addView(mDescriptionViewHolder.view);
+                if (mDescriptionViewHolder instanceof AbstractDetailsDescriptionPresenter.ViewHolder) {
+                    AbstractDetailsDescriptionPresenter.ViewHolder details =
+                            (AbstractDetailsDescriptionPresenter.ViewHolder) mDescriptionViewHolder;
+                    details.getTitle().setTypeface(null, android.graphics.Typeface.BOLD);
+                    TvText.apply(details.getTitle());
+                    TvText.apply(details.getSubtitle());
+                    TvText.apply(details.getBody());
+                }
             }
             mThumbsBar = (ThumbsBar) rootView.findViewById(R.id.thumbs_row);
             mThumbsBarTitle = (TextView) rootView.findViewById(com.liskovsoft.smartyoutubetv2.tv.R.id.thumbs_row_title);
@@ -676,7 +685,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
             if (adapter.getPresenterSelector() instanceof ControlButtonPresenterSelector) {
                 ControlButtonPresenterSelector selector =
                         (ControlButtonPresenterSelector) adapter.getPresenterSelector();
-                return selector.getSecondaryPresenter();
+                return primary ? selector.getPrimaryPresenter() : selector.getSecondaryPresenter();
             }
             return adapter.getPresenter(adapter.size() > 0 ? adapter.get(0) : null);
         }
@@ -1020,7 +1029,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
         TypedValue outValue = new TypedValue();
         if (context.getTheme()
                 .resolveAttribute(R.attr.playbackProgressPrimaryColor, outValue, true)) {
-            return context.getResources().getColor(outValue.resourceId);
+            return outValue.resourceId != 0 ? context.getResources().getColor(outValue.resourceId) : outValue.data;
         }
         return context.getResources().getColor(R.color.lb_playback_progress_color_no_theme);
     }
@@ -1029,7 +1038,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
         TypedValue outValue = new TypedValue();
         if (context.getTheme()
                 .resolveAttribute(R.attr.playbackProgressSecondaryColor, outValue, true)) {
-            return context.getResources().getColor(outValue.resourceId);
+            return outValue.resourceId != 0 ? context.getResources().getColor(outValue.resourceId) : outValue.data;
         }
         return context.getResources().getColor(
                 R.color.lb_playback_progress_secondary_color_no_theme);

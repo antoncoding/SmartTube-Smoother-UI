@@ -169,6 +169,8 @@ android {
         }
         stfdroid {
             applicationId "app.smarttube.zhcaption"
+            versionCode 2487
+            versionName "32.96.1"
             minSdkVersion 28
             targetSdkVersion project.properties.compileSdkVersion
 

@@ -27,6 +27,17 @@ public class ExtendedHeadersSupportFragment extends HeadersSupportFragment {
         Helpers.setField(this, "mAdapterListener", mCustomAdapterListener);
     }
 
+    @Override
+    public void setAlignment(int top) {
+        super.setAlignment(top);
+        // Keep a short sidebar stationary when focus moves down to Settings.
+        androidx.leanback.widget.VerticalGridView list = getVerticalGridView();
+        if (list != null) {
+            list.setPadding(list.getPaddingLeft(), top, list.getPaddingRight(), top / 3);
+            list.setWindowAlignment(androidx.leanback.widget.VerticalGridView.WINDOW_ALIGN_BOTH_EDGE);
+        }
+    }
+
     public void setOnHeaderLongPressedListener(OnHeaderLongPressedListener listener) {
         mOnHeaderLongPressedListener = listener;
     }

@@ -226,6 +226,8 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                 getChildFragmentManager().findFragmentByTag(PREFERENCE_FRAGMENT_TAG);
         if (prevFragment != null) {
             transaction
+                    .setCustomAnimations(R.animator.tv_enter, R.animator.tv_exit,
+                            R.animator.tv_enter, R.animator.tv_exit)
                     .addToBackStack(null)
                     .replace(R.id.settings_preference_fragment_container, fragment,
                             PREFERENCE_FRAGMENT_TAG);

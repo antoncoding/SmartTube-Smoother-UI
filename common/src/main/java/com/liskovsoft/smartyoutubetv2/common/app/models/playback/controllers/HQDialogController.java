@@ -44,8 +44,6 @@ public class HQDialogController extends BasePlayerController {
     }
 
     private void onHighQualityClicked() {
-        fitVideoIntoDialog();
-
         addQualityCategories();
         addAudioLanguage();
         addPresetsCategory();

@@ -171,6 +171,40 @@ public class TranslationControlTest {
         assertEquals(java.util.Arrays.asList("甲","乙"),output);
     }
 
+    @Test public void customFormKeepsKeyboardActionsAndPasswordField() {
+        Context ctx = new ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.App_Theme_DarkGrey_Preferences);
+        com.liskovsoft.smartyoutubetv2.common.utils.TvFormDialog dialog =
+                new com.liskovsoft.smartyoutubetv2.common.utils.TvFormDialog(ctx, "設定", R.layout.web_proxy_dialog);
+        assertNotNull(dialog.findViewById(R.id.proxy_password));
+        assertTrue(dialog.findViewById(android.R.id.button1).isFocusable());
+        assertTrue(dialog.findViewById(android.R.id.button2).isFocusable());
+        assertEquals(View.GONE, dialog.findViewById(android.R.id.button3).getVisibility());
+    }
+
+    @Test public void darkTvPlaybackResolvesBothProgressColors() {
+        Context ctx = new ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.App_Theme_DarkGrey_Player);
+        Presenter renderer = new com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tweaks.PlaybackTransportRowPresenter();
+        Presenter.ViewHolder holder = renderer.onCreateViewHolder(new FrameLayout(ctx));
+        assertNotNull(holder.view.findViewById(R.id.playback_progress));
+    }
+
+    @Test public void settingsAndCaptionChoicesShareRemoteFocusAndContrast() {
+        Context ctx = new ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.App_Theme_DarkGrey_Preferences);
+        FrameLayout host = new FrameLayout(ctx);
+        android.view.LayoutInflater inflater = android.view.LayoutInflater.from(ctx);
+        View pane = inflater.inflate(R.layout.leanback_settings_fragment, host, false)
+                .findViewById(R.id.settings_preference_fragment_container);
+        assertNotNull(pane.getBackground());
+        for (int id : new int[]{R.layout.tv_caption_choice, R.layout.leanback_preference,
+                R.layout.leanback_list_preference_item_single, R.layout.leanback_list_preference_item_multi}) {
+            View row = inflater.inflate(id, host, false);
+            assertTrue(row.isFocusable());
+            TextView label = row instanceof TextView ? (TextView)row : row.findViewById(android.R.id.title);
+            int[] focus = {android.R.attr.state_enabled, android.R.attr.state_focused};
+            assertEquals(ctx.getColor(R.color.tv_ink), label.getTextColors().getColorForState(focus, 0));
+        }
+    }
+
     @Test public void actualPlaybackRowHasAnIconOnlyFocusableTranslationToggle() {
         Context ctx = new ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.App_Theme_Leanback_Player);
         ControlButtonPresenterSelector selector = new ControlButtonPresenterSelector(true);

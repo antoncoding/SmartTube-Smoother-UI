@@ -419,6 +419,7 @@ public class SuggestionsController extends BasePlayerController {
 
             if (group != null && !group.isEmpty()) {
                 VideoGroup videoGroup = VideoGroup.from(group);
+                if (videoGroup.isEmpty()) continue;
 
                 if (TextUtils.isEmpty(videoGroup.getTitle())) {
                     videoGroup.setTitle(getContext().getString(R.string.suggestions));

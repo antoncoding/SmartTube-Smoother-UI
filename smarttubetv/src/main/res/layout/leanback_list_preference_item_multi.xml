@@ -19,7 +19,10 @@
     android:id="@+id/container"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?android:attr/selectableItemBackground"
+    android:background="@drawable/tv_action"
+    android:minHeight="46dp"
+    android:layout_marginBottom="6dp"
+    android:gravity="center_vertical"
     android:clickable="true"
     android:focusable="true"
     android:descendantFocusability="blocksDescendants"
@@ -27,30 +30,28 @@
     android:paddingStart="@dimen/lb_preference_item_padding_start"
     android:paddingEnd="@dimen/lb_preference_item_padding_end" >
 
-    <!-- MOD: Checkbox alignment in uniform dialogs, e.g. where all items are checkboxes. -->
-    <!-- NOTE: Use negative margin because a checkbox is image drawable. -->
-    <!-- Added: android:layout_marginStart="-6dp" -->
     <CheckBox
         android:id="@+id/button"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:layout_marginStart="-6dp"
+        android:button="@drawable/tv_choice_mark"
+        android:buttonTint="@null"
         android:focusable="false"
         android:clickable="false"
         android:layout_marginEnd="@dimen/lb_preference_item_icon_margin_end"
         android:layout_gravity="center_vertical" />
 
-    <LinearLayout android:layout_width="wrap_content"
+    <LinearLayout android:duplicateParentState="true" android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical">
         <Space android:layout_width="0dp" android:layout_height="@dimen/lb_preference_item_text_space_top" />
-        <TextView
+        <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.TvText
+            android:duplicateParentState="true"
             android:id="@android:id/title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/lb_preference_item_primary_text_margin_bottom"
-            android:fontFamily="sans-serif"
-            android:textColor="@color/lb_preference_item_primary_text_color"
+            android:textColor="@color/tv_action_text"
             android:textSize="@dimen/lb_preference_item_primary_text_size"/>
         <Space android:layout_width="0dp" android:layout_height="@dimen/lb_preference_item_text_space_bottom" />
     </LinearLayout>

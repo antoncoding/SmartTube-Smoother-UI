@@ -13,6 +13,7 @@ import android.util.Log;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -157,35 +158,12 @@ final class CaptionSession {
     }
     void showModeMenu() {
         if (modeMenu != null && modeMenu.isShowing()) return;
-        LinearLayout row = new LinearLayout(context);
-        row.setPadding(dp(6), dp(6), dp(6), dp(6));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(0xf222292d);
-        background.setCornerRadius(dp(18));
-        row.setBackground(background);
-        PopupWindow menu = new PopupWindow(row, -2, -2, true);
-        modeMenu = menu;
-        menu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        menu.setOutsideTouchable(true);
-        menu.setOnDismissListener(() -> modeMenu = null);
-        TextView selected = null;
+        LinearLayout options = captionSheet("翻譯字幕", 2);
+        PopupWindow menu = modeMenu;
         for (int i = 0; i < 2; i++) {
             boolean both = i == 1;
-            TextView choice = new TextView(context);
-            choice.setText(both ? "雙字幕" : "單字幕");
+            TextView choice = addChoice(options, both ? "雙字幕" : "單字幕", both == dual);
             choice.setContentDescription(both ? "雙字幕，原文和繁體中文" : "單字幕，繁體中文");
-            choice.setFocusable(true);
-            choice.setGravity(Gravity.CENTER);
-            choice.setTextSize(18);
-            choice.setTextColor(Color.WHITE);
-            choice.setPadding(dp(19), dp(10), dp(19), dp(10));
-            choice.setOnFocusChangeListener((v, focus) -> {
-                GradientDrawable pill = new GradientDrawable();
-                pill.setCornerRadius(dp(14));
-                pill.setColor(focus ? 0xffd7f7ec : Color.TRANSPARENT);
-                choice.setBackground(pill);
-                choice.setTextColor(focus ? 0xff14251f : Color.WHITE);
-            });
             choice.setOnClickListener(v -> {
                 dual = both;
                 context.getSharedPreferences("caption_style", Context.MODE_PRIVATE).edit().putBoolean("dual", both).apply();
@@ -193,11 +171,34 @@ final class CaptionSession {
                 if (!enabled) toggle();
                 else refreshPosition();
             });
-            row.addView(choice);
-            if (both == dual) selected = choice;
         }
-        menu.showAtLocation(root, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, dp(100));
-        if (selected != null) selected.requestFocus();
+        showSheet(options, dual ? 1 : 0);
+    }
+
+    private LinearLayout captionSheet(String title, int count) {
+        View panel = LayoutInflater.from(context).inflate(R.layout.tv_caption_sheet, root, false);
+        ((TextView) panel.findViewById(R.id.sheet_title)).setText(title);
+        int maxHeight = Math.max(dp(150), root.getHeight() - dp(80));
+        modeMenu = new PopupWindow(panel, Math.min(dp(290), root.getWidth() - dp(40)),
+                dp(72 + count * 52) > maxHeight ? maxHeight : -2, true);
+        modeMenu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        modeMenu.setOutsideTouchable(true);
+        modeMenu.setOnDismissListener(() -> modeMenu = null);
+        return panel.findViewById(R.id.sheet_choices);
+    }
+
+    private TextView addChoice(LinearLayout parent, String label, boolean checked) {
+        TextView row = (TextView) LayoutInflater.from(context).inflate(R.layout.tv_caption_choice, parent, false);
+        row.setText(label);
+        if (checked) row.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.tv_check, 0);
+        parent.addView(row);
+        return row;
+    }
+
+    private void showSheet(LinearLayout choices, int index) {
+        if (player.isControlsShown()) player.showControls(false);
+        modeMenu.showAtLocation(root, Gravity.END | Gravity.CENTER_VERTICAL, dp(24), 0);
+        choices.getChildAt(index).requestFocus();
     }
 
     private void drawCue(CaptionTranslate.Cue cue, String text) {
@@ -259,32 +260,20 @@ final class CaptionSession {
 
     private void chooseLanguage(CaptionTranslate.SourceChoice choice, int version) {
         clearStatus();
-        LinearLayout options = new LinearLayout(context);
-        options.setOrientation(LinearLayout.VERTICAL);
-        TextView title = new TextView(context);
-        title.setText("選擇原文字幕"); title.setTextColor(0xffb8c6c3); title.setTextSize(15);
-        title.setPadding(dp(16),dp(9),dp(16),dp(5)); options.addView(title);
-        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
-        scroll.setBackgroundColor(0xf222292d); scroll.addView(options);
-        PopupWindow menu = new PopupWindow(scroll,dp(220),dp(Math.min(215,40+choice.tracks.size()*44)),true);
-        modeMenu = menu;
-        menu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        menu.setOutsideTouchable(true);
+        if (modeMenu != null) modeMenu.dismiss();
+        LinearLayout options = captionSheet("選擇原文字幕", choice.tracks.size());
+        PopupWindow menu = modeMenu;
         boolean[] picked={false};
         menu.setOnDismissListener(()->{modeMenu=null;if (!picked[0] && generation==version) stop();});
         for (Map.Entry<String,MediaSubtitle> item : choice.tracks.entrySet()) {
-            TextView option = new TextView(context);
-            option.setText(Locale.forLanguageTag(item.getKey()).getDisplayName(Locale.TAIWAN));
-            option.setTextSize(18); option.setTextColor(Color.WHITE); option.setFocusable(true);
-            option.setPadding(dp(16),dp(9),dp(16),dp(9));
-            option.setOnFocusChangeListener((v,f)->{option.setTextColor(f?0xff14251f:Color.WHITE);option.setBackgroundColor(f?0xffd7f7ec:Color.TRANSPARENT);});
+            String name = Locale.forLanguageTag(item.getKey()).getDisplayName(Locale.TAIWAN);
+            TextView option = addChoice(options, name, false);
             option.setOnClickListener(v->{
                 picked[0]=true;menu.dismiss();message("正在準備字幕…");
                 pending=worker.submit(()->readCues(item.getValue(),version));
-            }); options.addView(option);
+            });
         }
-        menu.showAtLocation(root,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,0,dp(85));
-        options.getChildAt(1).requestFocus();
+        showSheet(options, 0);
     }
 
     private void readCues(MediaSubtitle selected, int version) {

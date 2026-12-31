@@ -238,7 +238,6 @@ public class SidebarService implements ProfileChangeListener {
     private void initSections() {
         mDefaultSections.put(R.string.header_notifications, MediaGroup.TYPE_NOTIFICATIONS);
         mDefaultSections.put(R.string.header_home, MediaGroup.TYPE_HOME);
-        mDefaultSections.put(R.string.header_shorts, MediaGroup.TYPE_SHORTS);
         mDefaultSections.put(R.string.header_trending, MediaGroup.TYPE_TRENDING);
         mDefaultSections.put(R.string.header_kids_home, MediaGroup.TYPE_KIDS_HOME);
         mDefaultSections.put(R.string.header_sports, MediaGroup.TYPE_SPORTS);
@@ -294,6 +293,11 @@ public class SidebarService implements ProfileChangeListener {
         mIsSettingsSectionEnabled = Helpers.parseBoolean(split, 2, true);
 
         transferOldPinnedItems();
+        // Also migrate profiles that pinned Shorts or opened it on startup.
+        Helpers.removeIf(mPinnedItems, item -> item != null && item.sectionId == MediaGroup.TYPE_SHORTS);
+        if (mBootSectionId == MediaGroup.TYPE_SHORTS) {
+            mBootSectionId = MediaGroup.TYPE_HOME;
+        }
 
         if (mPinnedItems.isEmpty()) {
             initPinnedItems();

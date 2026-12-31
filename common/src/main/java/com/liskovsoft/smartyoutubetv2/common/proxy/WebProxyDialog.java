@@ -4,7 +4,6 @@ import android.content.Context;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.RadioGroup;
@@ -12,7 +11,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
-import androidx.appcompat.app.AlertDialog;
+import com.liskovsoft.smartyoutubetv2.common.utils.TvFormDialog;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
@@ -31,7 +30,7 @@ import java.util.ArrayList;
 public class WebProxyDialog {
     public static final String TAG = WebProxyDialog.class.getSimpleName();
     private final Context mContext;
-    private AlertDialog mProxyConfigDialog;
+    private TvFormDialog mProxyConfigDialog;
     private final ProxyManager mProxyManager;
     private final Handler mProxyTestHandler;
     private final ArrayList<Call> mUrlTests;
@@ -166,9 +165,12 @@ public class WebProxyDialog {
 
     @RequiresApi(api = Build.VERSION_CODES.KITKAT)
     protected void showProxyConfigDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(mContext, R.style.AppDialog);
-        LayoutInflater inflater = LayoutInflater.from(mContext);
-        View contentView = inflater.inflate(R.layout.web_proxy_dialog, null);
+        mProxyConfigDialog = new TvFormDialog(mContext, mContext.getString(R.string.proxy_settings_title),
+                R.layout.web_proxy_dialog);
+        View contentView = mProxyConfigDialog.findViewById(R.id.web_proxy_config);
+        TextView test = mProxyConfigDialog.findViewById(android.R.id.button3);
+        test.setVisibility(View.VISIBLE);
+        test.setText(R.string.proxy_test_btn);
 
         KeyHelpers.fixShowKeyboard(
                 contentView.findViewById(R.id.proxy_host),
@@ -190,20 +192,10 @@ public class WebProxyDialog {
             ((RadioGroup) contentView.findViewById(R.id.proxy_type)).check(proxyTypeId);
         }
 
-        // keep empty, will override below.
-        // https://stackoverflow.com/a/15619098/5379584
-        mProxyConfigDialog = builder
-                .setTitle(R.string.proxy_settings_title)
-                .setView(contentView)
-                .setNeutralButton(R.string.proxy_test_btn, (dialog, which) -> { })
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> { })
-                .setNegativeButton(android.R.string.cancel, (dialog, which) -> { })
-                .create();
-
         mNumTests = 0;
         mProxyConfigDialog.show();
 
-        mProxyConfigDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener((view) -> {
+        mProxyConfigDialog.findViewById(android.R.id.button1).setOnClickListener((view) -> {
             ((TextView) mProxyConfigDialog.findViewById(R.id.proxy_config_message)).setText("");
             Proxy proxy = null;
             try {
@@ -223,14 +215,14 @@ public class WebProxyDialog {
             }
         });
 
-        mProxyConfigDialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener((view) -> {
+        test.setOnClickListener((view) -> {
             for (Call call: mUrlTests) call.cancel();
             mUrlTests.clear();
             ((TextView) mProxyConfigDialog.findViewById(R.id.proxy_config_message)).setText("");
             testProxyConnections();
         });
 
-        mProxyConfigDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener((view) -> {
+        mProxyConfigDialog.findViewById(android.R.id.button2).setOnClickListener((view) -> {
             for (Call call: mUrlTests) call.cancel();
             mProxyConfigDialog.dismiss();
         });
