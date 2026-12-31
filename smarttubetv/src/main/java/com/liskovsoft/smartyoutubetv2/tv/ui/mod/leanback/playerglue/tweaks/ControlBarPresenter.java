@@ -133,12 +133,8 @@ class ControlBarPresenter extends Presenter {
         }
 
         int getChildMarginFromCenter(Context context, int numControls) {
-            // Includes margin between icons plus two times half the icon width.
-            //return getChildMarginDefault(context) + getControlIconWidth(context);
-
-            // TODO: modified
-            // Decrease margin between player's buttons
-            return getChildMarginDefault(context) + getControlIconWidth(context) / 3;
+            // Adjacent 42dp hit areas. Only the smaller inset focus tile is painted.
+            return 0;
         }
 
         void showControls(Presenter presenter) {

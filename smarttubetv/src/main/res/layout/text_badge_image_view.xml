@@ -27,8 +27,8 @@
                     tools:ignore="RtlHardcoded" >
         <TextView android:visibility="invisible"
                   android:id="@+id/extra_text_badge"
-                  android:layout_marginEnd="@dimen/lb_basic_card_info_badge_margin"
-                  android:layout_marginBottom="4dp"
+                  android:layout_marginEnd="7dp"
+                  android:layout_marginBottom="5dp"
                   android:background="@drawable/tv_duration"
                   android:fontFamily="@font/inter_tv"
                   android:paddingVertical="2dp"

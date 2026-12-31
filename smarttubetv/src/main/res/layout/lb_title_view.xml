@@ -17,8 +17,7 @@
      See the License for the specific language governing permissions and
      limitations under the License.
 -->
-<merge xmlns:android="http://schemas.android.com/apk/res/android"
-       xmlns:app="http://schemas.android.com/apk/res-auto">
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <include layout="@layout/lb_title_view_logo"/>
 
@@ -31,10 +30,22 @@
             android:id="@+id/global_time"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="18dp"
+            android:layout_marginEnd="12dp"
             android:layout_gravity="center_vertical"
             android:textSize="14sp"
             android:textColor="@color/tv_muted"
+            android:visibility="gone"/>
+        <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.TvText
+            android:id="@+id/header_hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:layout_gravity="center_vertical"
+            android:maxWidth="200dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textSize="13sp"
+            android:textColor="@color/tv_white"
             android:visibility="gone"/>
         <androidx.leanback.widget.SearchOrbView
             android:id="@+id/title_orb"
@@ -45,46 +56,29 @@
             android:nextFocusRight="@id/account_orb"
             android:visibility="invisible" />
 
-        <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.search.LongClickSearchOrbView
+        <ImageButton
             android:id="@+id/account_orb"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:transitionGroup="true"
-            android:layout_marginStart="@dimen/search_bar_right_items_margin"
+            style="@style/HeaderAction"
             android:nextFocusLeft="@id/title_orb"
             android:nextFocusRight="@id/language_orb"
-            app:searchOrbIcon="@drawable/browse_title_account"
-            app:searchOrbColor="@color/orb_color"
-            app:searchOrbBrightColor="@color/orb_bright_color"
-            app:searchOrbIconColor="@color/orb_icon_color"
-            android:visibility="gone" />
+            android:contentDescription="@string/settings_accounts"
+            android:src="@drawable/header_user"/>
 
-        <androidx.leanback.widget.SearchOrbView
+        <ImageButton
             android:id="@+id/language_orb"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:transitionGroup="true"
-            android:layout_marginStart="@dimen/search_bar_right_items_margin"
+            style="@style/HeaderAction"
             android:nextFocusLeft="@id/account_orb"
             android:nextFocusRight="@id/exit_pip"
-            app:searchOrbIcon="@drawable/search_bar_language_orb"
-            app:searchOrbColor="@color/orb_color"
-            app:searchOrbBrightColor="@color/orb_bright_color"
-            app:searchOrbIconColor="@color/orb_icon_color"
-            android:visibility="gone" />
+            android:contentDescription="@string/settings_language_country"
+            android:src="@drawable/search_bar_language_orb"/>
 
-        <androidx.leanback.widget.SearchOrbView
+        <ImageButton
             android:id="@+id/exit_pip"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:transitionGroup="true"
-            android:layout_marginStart="@dimen/search_bar_right_items_margin"
+            style="@style/HeaderAction"
+            android:padding="7dp"
             android:nextFocusLeft="@id/language_orb"
-            app:searchOrbIcon="@drawable/browse_title_pip"
-            app:searchOrbColor="@color/orb_color"
-            app:searchOrbBrightColor="@color/orb_bright_color"
-            app:searchOrbIconColor="@color/orb_icon_color"
-            android:visibility="gone" />
+            android:contentDescription="@string/return_to_background_video"
+            android:src="@drawable/browse_title_pip"/>
 
         <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.marqueetextviewcompat.TitleMarqueeTextViewCompat
             android:id="@+id/pip_title"

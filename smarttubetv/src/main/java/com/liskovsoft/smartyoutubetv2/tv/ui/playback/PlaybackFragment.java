@@ -1271,6 +1271,8 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
     @Override
     public void showControlsOverlay(boolean runAnimation) {
+        // Ignore the repeat from a held OK while the caption chooser owns focus.
+        if (captionSession != null && captionSession.isChoosingCaptions()) return;
         super.showControlsOverlay(mIsUIAnimationsEnabled);
 
         // Do throttle. Called so many times. Rely on boxing because initial state is unknown.

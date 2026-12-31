@@ -2,6 +2,11 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.playback.other;
 
 import android.app.Application;
 import android.content.Context;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.view.LayoutInflater;
+import android.view.ViewGroup;
+import android.widget.ImageButton;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -39,6 +44,21 @@ public class WatchLayoutTest {
         assertEquals(3, GridFragmentHelper.getMaxColsNum(context, R.dimen.card_width));
     }
 
+    @Test public void accountIsOneTransparentTargetWithRoomForItsFocusRing() {
+        FrameLayout header = new FrameLayout(context);
+        LayoutInflater.from(context).inflate(R.layout.lb_title_view, header, true);
+        ImageButton profile = header.findViewById(R.id.account_orb);
+        assertTrue(profile.isFocusable());
+        assertTrue(profile.isClickable());
+        assertEquals(profile.getLayoutParams().width, profile.getLayoutParams().height);
+        assertEquals(60, profile.getLayoutParams().width - profile.getPaddingLeft() - profile.getPaddingRight());
+        assertEquals(R.id.title_orb, profile.getNextFocusLeftId());
+        assertEquals(R.id.account_orb, header.findViewById(R.id.title_orb).getNextFocusRightId());
+        assertEquals(Color.TRANSPARENT, ((ColorDrawable) profile.getBackground().getCurrent()).getColor());
+        profile.getBackground().setState(new int[] {android.R.attr.state_enabled, android.R.attr.state_focused});
+        assertFalse(profile.getBackground().getCurrent() instanceof ColorDrawable);
+    }
+
     @Test public void normalPlaybackHasOneRowAndNoTechnicalLabels() {
         VideoPlayerGlue glue = new VideoPlayerGlue(context, new PlayerAdapter() {
             @Override public void play() {}
@@ -63,6 +83,14 @@ public class WatchLayoutTest {
         assertEquals("旅途", ((TextView) holder.view.findViewById(R.id.playing_channel)).getText().toString());
         assertEquals("", ((TextView) holder.view.findViewById(R.id.primary_hint)).getText().toString());
         assertTrue(holder.view.findViewById(R.id.playback_progress).isFocusable());
+        ViewGroup strip = holder.view.findViewById(R.id.control_bar);
+        int max = View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.AT_MOST);
+        strip.measure(max, max);
+        View translation = strip.getChildAt(1);
+        assertEquals(84, translation.getMeasuredWidth());
+        assertEquals(76, translation.getMeasuredHeight());
+        assertEquals(38, translation.findViewById(R.id.icon).getMeasuredWidth());
+        assertEquals(5 * translation.getMeasuredWidth(), strip.getMeasuredWidth());
         renderer.onUnbindViewHolder(holder);
     }
 }

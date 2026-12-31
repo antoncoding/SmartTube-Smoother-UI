@@ -3,16 +3,16 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@drawable/tv_sheet"
-    android:padding="16dp">
+    android:padding="12dp">
     <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.TvText
         android:id="@+id/sheet_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="6dp"
-        android:layout_marginBottom="8dp"
+        android:layout_marginBottom="6dp"
         android:textColor="@color/tv_white"
         android:textStyle="bold"
-        android:textSize="21sp"/>
+        android:textSize="16sp"/>
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

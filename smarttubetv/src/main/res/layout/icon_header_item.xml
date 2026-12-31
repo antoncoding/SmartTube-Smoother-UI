@@ -2,7 +2,7 @@
 <androidx.leanback.widget.NonOverlappingLinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="184dp"
-    android:layout_height="44dp"
+    android:layout_height="40dp"
     android:paddingHorizontal="12dp"
     android:gravity="center_vertical"
     android:background="@drawable/tv_nav"
@@ -10,8 +10,8 @@
 
     <ImageView
         android:id="@+id/header_icon"
-        android:layout_width="21dp"
-        android:layout_height="21dp"
+        android:layout_width="19dp"
+        android:layout_height="19dp"
         android:contentDescription="@string/header_icon" />
 
     <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.marqueetextviewcompat.HeaderMarqueeTextViewCompat

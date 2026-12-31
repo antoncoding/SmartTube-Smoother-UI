@@ -156,9 +156,13 @@ final class CaptionSession {
         if (availableInfo != null || !cues.isEmpty()) load();
         else message("正在尋找字幕…");
     }
+    boolean isChoosingCaptions() {
+        return modeMenu != null && modeMenu.isShowing();
+    }
+
     void showModeMenu() {
-        if (modeMenu != null && modeMenu.isShowing()) return;
-        LinearLayout options = captionSheet("翻譯字幕", 2);
+        if (isChoosingCaptions()) return;
+        LinearLayout options = captionSheet("翻譯字幕");
         PopupWindow menu = modeMenu;
         for (int i = 0; i < 2; i++) {
             boolean both = i == 1;
@@ -175,12 +179,10 @@ final class CaptionSession {
         showSheet(options, dual ? 1 : 0);
     }
 
-    private LinearLayout captionSheet(String title, int count) {
+    private LinearLayout captionSheet(String title) {
         View panel = LayoutInflater.from(context).inflate(R.layout.tv_caption_sheet, root, false);
         ((TextView) panel.findViewById(R.id.sheet_title)).setText(title);
-        int maxHeight = Math.max(dp(150), root.getHeight() - dp(80));
-        modeMenu = new PopupWindow(panel, Math.min(dp(290), root.getWidth() - dp(40)),
-                dp(72 + count * 52) > maxHeight ? maxHeight : -2, true);
+        modeMenu = new PopupWindow(panel, Math.min(dp(232), root.getWidth() - dp(40)), -2, true);
         modeMenu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
         modeMenu.setOutsideTouchable(true);
         modeMenu.setOnDismissListener(() -> modeMenu = null);
@@ -196,7 +198,13 @@ final class CaptionSession {
     }
 
     private void showSheet(LinearLayout choices, int index) {
-        if (player.isControlsShown()) player.showControls(false);
+        if (player.isOverlayShown()) player.showOverlay(false);
+        // Measure real labels and font scale, including wrapped language names.
+        int maxHeight = root.getHeight() - dp(64);
+        View panel = modeMenu.getContentView();
+        panel.measure(View.MeasureSpec.makeMeasureSpec(modeMenu.getWidth(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST));
+        modeMenu.setHeight(panel.getMeasuredHeight());
         modeMenu.showAtLocation(root, Gravity.END | Gravity.CENTER_VERTICAL, dp(24), 0);
         choices.getChildAt(index).requestFocus();
     }
@@ -261,7 +269,7 @@ final class CaptionSession {
     private void chooseLanguage(CaptionTranslate.SourceChoice choice, int version) {
         clearStatus();
         if (modeMenu != null) modeMenu.dismiss();
-        LinearLayout options = captionSheet("選擇原文字幕", choice.tracks.size());
+        LinearLayout options = captionSheet("選擇原文字幕");
         PopupWindow menu = modeMenu;
         boolean[] picked={false};
         menu.setOnDismissListener(()->{modeMenu=null;if (!picked[0] && generation==version) stop();});
