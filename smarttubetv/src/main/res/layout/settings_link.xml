@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/SettingsRow"
+    android:paddingVertical="9dp"
+    android:minHeight="42dp">
+    <ImageView
+        android:id="@android:id/icon"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginEnd="16dp"
+        android:duplicateParentState="true"
+        android:tint="@color/settings_caption"
+        android:importantForAccessibility="no"/>
+    <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.TvText
+        android:id="@android:id/title"
+        style="@style/SettingsLabel"
+        android:layout_width="0dp"
+        android:layout_weight="1"/>
+    <ImageView style="@style/SettingsNext"/>
+</LinearLayout>

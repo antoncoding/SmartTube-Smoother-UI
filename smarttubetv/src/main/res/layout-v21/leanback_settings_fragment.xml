@@ -3,7 +3,7 @@
     android:id="@+id/settings_dialog_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
-    <FrameLayout
+    <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.SettingsPanel
         android:id="@+id/settings_preference_fragment_container"
         android:layout_width="@dimen/lb_settings_pane_width"
         android:layout_height="match_parent"

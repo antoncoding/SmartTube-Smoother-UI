@@ -196,7 +196,7 @@ public class TranslationControlTest {
                 .findViewById(R.id.settings_preference_fragment_container);
         assertNotNull(pane.getBackground());
         for (int id : new int[]{R.layout.tv_caption_choice, R.layout.leanback_preference,
-                R.layout.leanback_list_preference_item_single, R.layout.leanback_list_preference_item_multi}) {
+                R.layout.settings_option, R.layout.settings_link}) {
             View row = inflater.inflate(id, host, false);
             assertTrue(row.isFocusable());
             TextView label = row instanceof TextView ? (TextView)row : row.findViewById(android.R.id.title);

@@ -1,0 +1,4 @@
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settings_next"
+    style="@style/SettingsNext"
+    android:layout_marginStart="0dp"/>

@@ -32,6 +32,8 @@ import androidx.collection.ArraySet;
 import androidx.leanback.widget.VerticalGridView;
 import androidx.preference.DialogPreference;
 import androidx.preference.ListPreference;
+import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.ui.dialogs.AppDialogActivity;
 import androidx.preference.MultiSelectListPreference;
 import androidx.recyclerview.widget.RecyclerView;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
@@ -162,6 +164,12 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
         verticalGridView.setAdapter(onCreateAdapter());
         verticalGridView.requestFocus();
 
+        if (getActivity() instanceof AppDialogActivity) {
+            DialogPreference pref = getPreference();
+            CharSequence parent = pref != null && pref.getParent() != null ? pref.getParent().getTitle() : null;
+            ((AppDialogActivity) getActivity()).showParentTitle(view, parent);
+        }
+
         final CharSequence title = mDialogTitle;
         if (!TextUtils.isEmpty(title)) {
             final TextView titleView = (TextView) view.findViewById(androidx.leanback.preference.R.id.decor_title);
@@ -240,15 +248,15 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
         @Override
         public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             final LayoutInflater inflater = LayoutInflater.from(parent.getContext());
-            final View view = inflater.inflate(androidx.leanback.preference.R.layout.leanback_list_preference_item_single,
-                    parent, false);
+            final View view = inflater.inflate(R.layout.settings_option, parent, false);
+            ((android.widget.CheckBox) view.findViewById(R.id.button)).setButtonDrawable(R.drawable.settings_radio);
             return new ViewHolder(view, this);
         }
 
         @Override
         public void onBindViewHolder(ViewHolder holder, int position) {
             holder.getWidgetView().setChecked(mEntryValues[position].equals(mSelectedValue));
-            holder.getTitleView().setText(mEntries[position]);
+            holder.setLabel(mEntries[position]);
         }
 
         @Override
@@ -295,7 +303,7 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
         @Override
         public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             final LayoutInflater inflater = LayoutInflater.from(parent.getContext());
-            final View view = inflater.inflate(androidx.leanback.preference.R.layout.leanback_list_preference_item_multi, parent,
+            final View view = inflater.inflate(R.layout.settings_option, parent,
                     false);
             return new ViewHolder(view, this);
         }
@@ -304,7 +312,7 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
         public void onBindViewHolder(ViewHolder holder, int position) {
             holder.getWidgetView().setChecked(
                     mSelections.contains(mEntryValues[position].toString()));
-            holder.getTitleView().setText(mEntries[position]);
+            holder.setLabel(mEntries[position]);
         }
 
         @Override
@@ -352,6 +360,7 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
 
         private final Checkable mWidgetView;
         private final TextView mTitleView;
+        private final TextView mSummaryView;
         private final ViewGroup mContainer;
         private final OnItemClickListener mListener;
 
@@ -359,7 +368,8 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
             super(view);
             mWidgetView = (Checkable) view.findViewById(androidx.leanback.preference.R.id.button);
             mContainer = (ViewGroup) view.findViewById(androidx.leanback.preference.R.id.container);
-            mTitleView = (TextView) view.findViewById(android.R.id.title);
+            mTitleView = view.findViewById(android.R.id.title);
+            mSummaryView = view.findViewById(android.R.id.summary);
             mContainer.setOnClickListener(this);
             mListener = listener;
         }
@@ -368,8 +378,11 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
             return mWidgetView;
         }
 
-        public TextView getTitleView() {
-            return mTitleView;
+        public void setLabel(CharSequence text) {
+            int split = text == null ? -1 : TextUtils.indexOf(text, '\n');
+            mTitleView.setText(split < 0 ? text : text.subSequence(0, split));
+            mSummaryView.setVisibility(split < 0 ? View.GONE : View.VISIBLE);
+            mSummaryView.setText(split < 0 ? null : text.subSequence(split + 1, text.length()));
         }
 
         public ViewGroup getContainer() {

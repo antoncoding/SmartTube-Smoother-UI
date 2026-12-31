@@ -60,7 +60,7 @@
     <string name="default_lang">預設</string>
     <string name="dialog_select_language">語言</string>
     <string name="subtitle_default">預設</string>
-    <string name="subtitle_white_semi_transparent">半透明背景</string>
+    <string name="subtitle_white_semi_transparent">白字搭配半透明背景</string>
     <string name="subtitle_style">字幕樣式</string>
     <string name="subtitle_language">字幕語言</string>
     <string name="action_search">開始搜尋</string>
@@ -116,9 +116,9 @@
     <string name="repeat_mode_none">播放一部影片後就停止（播放佇列除外）</string>
     <string name="subscribed_to_channel">已訂閱頻道</string>
     <string name="unsubscribed_from_channel">已取消訂閱</string>
-    <string name="subtitle_yellow_transparent">黃色</string>
-    <string name="subtitle_white_transparent">白色透明</string>
-    <string name="subtitle_white_black">背景播放</string>
+    <string name="subtitle_yellow_transparent">黃字搭配透明背景</string>
+    <string name="subtitle_white_transparent">白字搭配透明背景</string>
+    <string name="subtitle_white_black">白字搭配黑色背景</string>
     <string name="player_seek_preview">跳轉時預覽</string>
     <string name="color_scheme_dark_grey_oled">深灰色（OLED）</string>
     <string name="channels_section_sorting">頻道區塊排序</string>
@@ -450,8 +450,8 @@
     <string name="speech_recognizer_external_1">外部引擎 1（極不穩定，需關閉麥克風權限才能使用）</string>
     <string name="speech_recognizer_external_2">外部引擎 2（極不穩定）</string>
     <string name="real_channel_icon">在頻道按鈕上顯示圖示</string>
-    <string name="subtitle_yellow_semi_transparent">黃色帶半透明背景</string>
-    <string name="subtitle_yellow_black">黃色帶黑色背景</string>
+    <string name="subtitle_yellow_semi_transparent">黃字搭配半透明背景</string>
+    <string name="subtitle_yellow_black">黃字搭配黑色背景</string>
     <string name="player_pixel_ratio">像素比例</string>
     <string name="color_scheme_dark_grey_monochrome">深灰色（單色）</string>
     <string name="disable_mic_permission">請關閉應用程式的麥克風權限，這個辨識器才能正常使用。</string>

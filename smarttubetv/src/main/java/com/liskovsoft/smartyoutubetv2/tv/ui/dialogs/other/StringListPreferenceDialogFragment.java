@@ -56,17 +56,9 @@ public class StringListPreferenceDialogFragment extends LeanbackListPreferenceDi
         @NonNull
         @Override
         public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            final LayoutInflater inflater = LayoutInflater.from(parent.getContext());
-            final View view = inflater.inflate(R.layout.dialog_list_preference_item_multi, parent,
-                    false);
-            return new ViewHolder(view, this);
-        }
-
-        @Override
-        public void onBindViewHolder(ViewHolder holder, int position) {
-            holder.getWidgetView().setChecked(
-                    mSelections.contains(mEntryValues[position].toString()));
-            holder.getTitleView().setText(mEntries[position]);
+            ViewHolder holder = super.onCreateViewHolder(parent, viewType);
+            holder.itemView.findViewById(R.id.button).setVisibility(View.GONE);
+            return holder;
         }
     }
 }

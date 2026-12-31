@@ -1,0 +1,18 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item><shape android:shape="rectangle">
+                <size android:width="18dp" android:height="18dp"/>
+                <corners android:radius="4dp"/>
+                <solid android:color="@color/settings_active"/>
+            </shape></item>
+            <item android:drawable="@drawable/settings_tick"
+                android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp"/>
+        </layer-list>
+    </item>
+    <item><shape android:shape="rectangle">
+        <size android:width="18dp" android:height="18dp"/>
+        <corners android:radius="4dp"/>
+        <stroke android:width="2dp" android:color="#85838B"/>
+    </shape></item>
+</selector>

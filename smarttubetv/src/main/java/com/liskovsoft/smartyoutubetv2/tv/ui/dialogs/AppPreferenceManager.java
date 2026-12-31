@@ -11,7 +11,6 @@ import androidx.preference.CheckBoxPreference;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionCategory;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
-import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.dialogs.other.ChatPreference;
 import com.liskovsoft.smartyoutubetv2.tv.ui.dialogs.other.CommentsPreference;
@@ -119,6 +118,7 @@ public class AppPreferenceManager {
             Preference preference = new Preference(mContext);
             preference.setPersistent(false);
             preference.setTitle(item.getTitle());
+            preference.setSummary(item.getDescription());
             preference.setOnPreferenceClickListener(pref -> {
                 item.onSelect(true);
                 return true;
@@ -138,6 +138,7 @@ public class AppPreferenceManager {
             Preference preference = new CheckBoxPreference(mContext);
             preference.setPersistent(false);
             preference.setTitle(item.getTitle());
+            preference.setSummary(item.getDescription());
             preference.setDefaultValue(item.isSelected());
             preference.setOnPreferenceChangeListener((pref, newValue) -> {
                 item.onSelect((boolean) newValue);
@@ -174,6 +175,7 @@ public class AppPreferenceManager {
         pref.setEntries(prefData.entries);
         pref.setEntryValues(prefData.values);
         pref.setValue(prefData.defaultValue);
+        pref.setSummaryProvider(ignored -> pref.getEntry());
 
         pref.setOnPreferenceChangeListener((preference, newValue) -> {
             for (OptionItem optionItem : category.options) {
@@ -258,7 +260,7 @@ public class AppPreferenceManager {
 
             // Note, multi lists don't have individual (per item) descriptions. So, append description to title.
             if (optionItem.getDescription() != null) {
-                title = TextUtils.concat(title, "\n", Utils.italic(optionItem.getDescription()));
+                title = TextUtils.concat(title, "\n", optionItem.getDescription());
             }
 
             titles[i] = title;
@@ -277,6 +279,7 @@ public class AppPreferenceManager {
         pref.setPersistent(false);
         pref.setTitle(category.title);
         pref.setDialogTitle(category.title);
+        pref.setWidgetLayoutResource(R.layout.settings_next);
         pref.setKey(category.toString());
     }
 }

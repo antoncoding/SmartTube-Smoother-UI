@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/decor_title_container"
+    style="@style/SettingsHeader">
+    <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.TvText
+        android:id="@+id/settings_parent"
+        style="@style/SettingsOverline"
+        android:visibility="gone"/>
+    <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.TvText
+        android:id="@+id/decor_title"
+        style="@style/SettingsHeading"/>
+</LinearLayout>

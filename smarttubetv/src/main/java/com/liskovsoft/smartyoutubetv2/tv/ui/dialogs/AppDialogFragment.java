@@ -4,6 +4,7 @@ import android.app.Fragment;
 import android.app.FragmentTransaction;
 import android.content.Context;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -32,6 +33,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.dialogs.other.RadioListPreferenceDia
 import com.liskovsoft.smartyoutubetv2.tv.ui.dialogs.other.StringListPreference;
 import com.liskovsoft.smartyoutubetv2.tv.ui.dialogs.other.StringListPreferenceDialogFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.preference.LeanbackListPreferenceDialogFragment;
+import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.transition.FadeAndShortSlide;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.util.List;
@@ -224,11 +226,23 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
         final FragmentTransaction transaction = getChildFragmentManager().beginTransaction();
         final Fragment prevFragment =
                 getChildFragmentManager().findFragmentByTag(PREFERENCE_FRAGMENT_TAG);
+        boolean settings = getActivity() instanceof AppDialogActivity && ((AppDialogActivity) getActivity()).isSettings();
+        if (settings) {
+            // The incoming page travels one panel width, the previous page moves one third.
+            int width = getResources().getDimensionPixelSize(R.dimen.settings_panel_width);
+            FadeAndShortSlide forward = new FadeAndShortSlide(Gravity.END);
+            FadeAndShortSlide back = new FadeAndShortSlide(Gravity.START);
+            forward.setDistance(width);
+            back.setDistance(width / 3f);
+            fragment.setEnterTransition(forward.setDuration(400));
+            fragment.setReturnTransition(forward);
+            fragment.setExitTransition(back.setDuration(400));
+            fragment.setReenterTransition(back);
+        }
         if (prevFragment != null) {
-            transaction
-                    .setCustomAnimations(R.animator.tv_enter, R.animator.tv_exit,
-                            R.animator.tv_enter, R.animator.tv_exit)
-                    .addToBackStack(null)
+            if (!settings) transaction.setCustomAnimations(R.animator.tv_enter, R.animator.tv_exit,
+                    R.animator.tv_enter, R.animator.tv_exit);
+            transaction.addToBackStack(null)
                     .replace(R.id.settings_preference_fragment_container, fragment,
                             PREFERENCE_FRAGMENT_TAG);
         } else {
@@ -320,6 +334,9 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
         public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
             View view = super.onCreateView(inflater, container, savedInstanceState);
 
+            if (view != null && getActivity() instanceof AppDialogActivity) {
+                ((AppDialogActivity) getActivity()).showParentTitle(view, null);
+            }
             if (mIsTransparent && view != null) {
                 // Enable transparent shadow outline on parent (R.id.settings_preference_fragment_container)
                 ViewUtil.enableTransparentDialog(getActivity(), getParentFragment().getView());

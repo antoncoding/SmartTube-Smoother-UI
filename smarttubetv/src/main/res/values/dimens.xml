@@ -15,9 +15,6 @@
     <dimen name="channel_card_height">30dp</dimen>
     <dimen name="channel_card_text_width">140dp</dimen>
 
-    <dimen name="settings_image_size">26dp</dimen>
-    <!-- Old value: 15dp -->
-    <dimen name="settings_image_padding">12dp</dimen>
     <!-- Old value: 100dp -->
     <dimen name="settings_card_width">198dp</dimen>
     <dimen name="settings_card_height">100dp</dimen>
