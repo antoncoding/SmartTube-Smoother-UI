@@ -314,6 +314,15 @@ public final class Video {
         return altCardImageUrl != null ? altCardImageUrl : cardImageUrl;
     }
 
+    // Some TV tiles use wide spaces between the channel, view count and age.
+    private static final java.util.regex.Pattern BYLINE_BREAK =
+            java.util.regex.Pattern.compile("[\\u2002\\u2003\\u3000]|[\\s\\p{Zs}]{2,}|\\s+·\\s+");
+
+    public String getDisplayChannel() {
+        String name = getAuthor();
+        return name == null ? null : BYLINE_BREAK.split(name, 2)[0].trim();
+    }
+
     public String getAuthor() {
         if (author != null && !Helpers.startsWith(author, "@")) { // not a channel handle (alias)
             return extractAuthor(author);

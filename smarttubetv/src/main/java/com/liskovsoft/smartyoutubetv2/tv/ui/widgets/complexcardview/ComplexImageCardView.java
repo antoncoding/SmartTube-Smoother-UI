@@ -93,6 +93,8 @@ public class ComplexImageCardView extends ImageCardView {
     @Override
     public void setSelected(boolean selected) {
         super.setSelected(selected);
+        // Leanback strips focus states from the outer card drawable. Highlight the cover itself.
+        if (mComplexImageView != null) mComplexImageView.setSelected(selected);
 
         if (mIsCardTextAutoScrollEnabled) {
             enableTitleAnimation(selected);

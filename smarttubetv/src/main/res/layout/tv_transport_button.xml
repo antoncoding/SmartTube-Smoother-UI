@@ -2,7 +2,7 @@
     android:id="@+id/button"
     android:layout_width="@dimen/lb_control_button_diameter"
     android:layout_height="@dimen/lb_control_button_height"
-    android:background="@drawable/tv_action"
+    android:background="@drawable/tv_transport_focus"
     android:focusable="true"
     android:focusableInTouchMode="false"
     android:clickable="true">

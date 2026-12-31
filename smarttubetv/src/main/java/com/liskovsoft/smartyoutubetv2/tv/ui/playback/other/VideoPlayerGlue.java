@@ -1,8 +1,8 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.playback.other;
 
 import android.content.Context;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.View;
 import androidx.annotation.NonNull;
@@ -22,6 +22,7 @@ import com.bumptech.glide.request.target.SimpleTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tweaks.MaxControlsVideoPlayerGlue;
@@ -244,6 +245,20 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_STATS)) {
             adapter.add(mActions.get(R.id.action_video_stats));
         }
+
+        // Keep an extra row only for viewers who have enabled a large set of controls.
+        ArrayObjectAdapter primary = (ArrayObjectAdapter) getControlsRow().getPrimaryActionsAdapter();
+        if (primary.size() + adapter.size() <= 9) {
+            for (int i = 0; i < adapter.size(); i++) {
+                Object action = adapter.get(i);
+                if (action == mActions.get(R.id.lb_control_closed_captioning)) {
+                    primary.add(primary.indexOf(mActions.get(R.id.action_translate_captions)) + 1, action);
+                } else {
+                    primary.add(action);
+                }
+            }
+            adapter.clear();
+        }
     }
 
     @Override
@@ -286,6 +301,16 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
     @Override
     public void previous() {
         mActionListener.onPrevious();
+    }
+
+    @Override
+    public void setQualityInfo(String info) {
+        // Technical details belong to the quality action, not the persistent overlay.
+        Action quality = mActions.get(R.id.lb_control_high_quality);
+        if (quality == null) return;
+        boolean details = PlayerData.instance(getContext()).isQualityInfoEnabled();
+        quality.setLabel2(details && !TextUtils.isEmpty(info) ? quality.getLabel1() + "  ·  " + info : null);
+        if (getControlsRow() != null) invalidateUi(quality);
     }
 
     public void togglePlayback() {
@@ -548,7 +573,9 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
 
     private void disableAction(Action action) {
         Drawable icon = action.getIcon();
-        action.setIcon(ActionHelpers.createDrawable(getContext(), (BitmapDrawable) icon, ActionHelpers.getIconGrayedOutColor(getContext())));
+        if (icon == null) return;
+        icon.mutate().setTint(ActionHelpers.getIconGrayedOutColor(getContext()));
+        action.setIcon(icon);
         invalidateUi(action);
     }
 

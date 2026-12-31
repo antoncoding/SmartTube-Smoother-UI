@@ -59,7 +59,6 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private int mSearchVisibility = View.INVISIBLE;
     private int mBrandingVisibility = View.INVISIBLE;
     private DateTimeView mGlobalClock;
-    private DateTimeView mGlobalDate;
     private SearchOrbView mSearchOrbView;
     private boolean mInitDone;
     private int mFlags = FULL_VIEW_VISIBLE;
@@ -169,9 +168,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             mGlobalClock.setVisibility(mBrandingVisibility);
         }
 
-        if (mIsGlobalClockEnabled) {
-            mGlobalDate.setVisibility(mBrandingVisibility);
-        }
+        findViewById(R.id.brand_label).setVisibility(mBrandingVisibility);
     }
 
     private void init() {
@@ -216,10 +213,6 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         mGlobalClock = findViewById(R.id.global_time);
         mGlobalClock.showDate(false);
 
-        mGlobalDate = findViewById(R.id.global_date);
-        mGlobalDate.showTime(false);
-        mGlobalDate.showDate(true);
-
         updateButtonsVisibility();
     }
 
@@ -235,7 +228,6 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         mAccountView.setVisibility(mIsAccountViewEnabled ? View.VISIBLE : View.GONE);
         mLanguageView.setVisibility(mIsLanguageViewEnabled ? View.VISIBLE : View.GONE);
         mGlobalClock.setVisibility(mIsGlobalClockEnabled ? View.VISIBLE : View.GONE);
-        mGlobalDate.setVisibility(mIsGlobalClockEnabled ? View.VISIBLE : View.GONE);
 
         Utils.postDelayed(this::updateAccountIcon, 1_000); // give a time to engine to fetch an updated icon url
         //updateAccountIcon();

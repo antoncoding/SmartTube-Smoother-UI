@@ -1,0 +1,32 @@
+<resources>
+    <item name="lb_focus_zoom_factor_small" type="fraction">103%</item>
+    <dimen name="lb_browse_expanded_row_no_hovercard_bottom_padding">20dp</dimen>
+    <dimen name="lb_basic_card_info_padding_horizontal">2dp</dimen>
+    <dimen name="lb_basic_card_info_padding_top">9dp</dimen>
+    <dimen name="lb_basic_card_info_padding_bottom">4dp</dimen>
+    <dimen name="watch_card_width">192dp</dimen>
+    <dimen name="watch_card_height">108dp</dimen>
+    <dimen name="lb_playback_other_rows_center_to_bottom">128dp</dimen>
+    <dimen name="lb_playback_controls_padding_bottom">4dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_active_bar_height">4dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_bar_height">2.5dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_active_radius">5dp</dimen>
+    <style name="TransportTime">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">#BCC0CA</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="TransportHint">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginHorizontal">12dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textColor">@color/tv_white</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+</resources>

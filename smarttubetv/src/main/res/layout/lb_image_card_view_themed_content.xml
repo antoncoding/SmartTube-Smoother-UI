@@ -18,4 +18,8 @@
 <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.marqueetextviewcompat.MarqueeTextViewCompat xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/content_text"
     android:textStyle="normal"
+    android:includeFontPadding="false"
+    android:textSize="12sp"
+    android:layout_marginTop="2dp"
+    android:textColor="@color/tv_muted"
     style="?attr/imageCardViewContentStyle" />

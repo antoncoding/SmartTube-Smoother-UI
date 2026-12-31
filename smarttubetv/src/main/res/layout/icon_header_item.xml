@@ -10,16 +10,16 @@
 
     <ImageView
         android:id="@+id/header_icon"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="21dp"
+        android:layout_height="21dp"
         android:contentDescription="@string/header_icon" />
 
     <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.marqueetextviewcompat.HeaderMarqueeTextViewCompat
         android:id="@+id/header_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textSize="17sp"
-        android:textStyle="bold"
+        android:textSize="15sp"
+        android:textStyle="normal"
         android:textColor="@color/tv_white"
         android:layout_marginStart="10dp"
 

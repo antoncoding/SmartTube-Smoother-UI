@@ -73,7 +73,6 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         AppDialogUtil.appendSeekIntervalDialogItems(getContext(), settingsPresenter, mPlayerData, false);
         //appendRememberSpeedCategory(settingsPresenter);
         //appendScreenOffTimeoutCategory(settingsPresenter);
-        appendEndingTimeCategory(settingsPresenter);
         appendPixelRatioCategory(settingsPresenter);
         //appendPlayerExitCategory(settingsPresenter);
         appendSleepTimerCategory(settingsPresenter);
@@ -268,33 +267,6 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.player_seek_type), options);
     }
 
-    private void appendEndingTimeCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.option_disabled),
-                option -> {
-                    mPlayerData.setRemainingTimeEnabled(false);
-                    mPlayerData.setEndingTimeEnabled(false);
-                },
-                !mPlayerData.isRemainingTimeEnabled() && !mPlayerData.isEndingTimeEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_remaining_time),
-                option -> {
-                    mPlayerData.setRemainingTimeEnabled(true);
-                    mPlayerData.setEndingTimeEnabled(false);
-                },
-                mPlayerData.isRemainingTimeEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_ending_time),
-                option -> {
-                    mPlayerData.setEndingTimeEnabled(true);
-                    mPlayerData.setRemainingTimeEnabled(false);
-                },
-                mPlayerData.isEndingTimeEnabled()));
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.player_show_ending_time), options);
-    }
-
     private void appendPixelRatioCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
@@ -432,10 +404,6 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         options.add(UiOptionItem.from(getContext().getString(R.string.player_speed_button_old_behavior),
                 option -> mPlayerTweaksData.setSpeedButtonOldBehaviorEnabled(option.isSelected()),
                 mPlayerTweaksData.isSpeedButtonOldBehaviorEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_clock),
-                option -> mPlayerData.setClockEnabled(option.isSelected()),
-                mPlayerData.isClockEnabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.player_show_quality_info),
                 option -> mPlayerData.setQualityInfoEnabled(option.isSelected()),

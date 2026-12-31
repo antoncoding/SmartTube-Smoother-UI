@@ -1,5 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.playback;
 
+import android.content.Context;
 import android.media.session.PlaybackState;
 import android.os.Build.VERSION;
 import android.os.Bundle;
@@ -7,6 +8,7 @@ import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
 import android.text.TextUtils;
+import android.util.Pair;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -757,7 +759,10 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
             @Override
             protected void onRowViewSelected(RowPresenter.ViewHolder holder, boolean selected) {
                 super.onRowViewSelected(holder, selected);
-
+                holder.view.setAlpha(selected ? 1f : 0f);
+                if (holder.getHeaderViewHolder() != null) {
+                    holder.getHeaderViewHolder().view.setAlpha(selected ? 1f : 0f);
+                }
                 updatePlayerBackground();
 
                 // Don't select the pending item here because multiple items will be focused.
@@ -768,7 +773,13 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         };
         mRowPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
 
-        mCardPresenter = new VideoCardPresenter();
+        mCardPresenter = new VideoCardPresenter() {
+            @Override
+            protected Pair<Integer, Integer> getCardDimensPx(Context context) {
+                return GridFragmentHelper.getCardDimensPx(context, R.dimen.watch_card_width,
+                        R.dimen.watch_card_height, MainUIData.instance(context).getVideoGridScale());
+            }
+        };
     }
 
     private void setupEventListeners() {
@@ -890,9 +901,8 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         mExoPlayerController.setVideo(video);
 
         if (mPlayerGlue != null && video != null) {
-            // Preserve player formatting
             mPlayerGlue.setTitle(video.getTitleFull() != null ? video.getTitleFull() : "...");
-            mPlayerGlue.setSubtitle(video.getSecondTitleFull() != null ? createSubtitle(video) : "...");
+            mPlayerGlue.setSubtitle(playerByline(video));
             mPlayerGlue.setVideo(video);
         }
     }
@@ -907,14 +917,11 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         mBackgroundManager.showBackgroundColor(colorResId);
     }
 
-    private CharSequence createSubtitle(Video video) {
-        CharSequence result = video.getSecondTitleFull();
-
-        if (getContext() != null && video.isLive) {
-            result = TextUtils.concat( result, " ", Video.TERTIARY_TEXT_DELIM, " ", Utils.color(getContext().getString(R.string.badge_live), ContextCompat.getColor(getContext(), R.color.red)));
-        }
-
-        return result;
+    private CharSequence playerByline(Video video) {
+        String channel = video.getDisplayChannel();
+        if (!video.isLive) return channel;
+        String live = getString(R.string.badge_live);
+        return TextUtils.isEmpty(channel) ? live : channel + "  ·  " + live;
     }
 
     private CharSequence createNextTitle(Video video) {
@@ -1374,8 +1381,6 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     public void setSeekPreviewTitle(String title) {
         if (mPlayerGlue != null) {
             mPlayerGlue.setSeekPreviewTitle(title); // seeking ui
-            // NOTE: setBody re-renders ui on change
-            //mPlayerGlue.setBody(title); // full ui
         }
     }
 
